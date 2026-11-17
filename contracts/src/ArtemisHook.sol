@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {BaseHook} from "v4-hooks-public/src/base/BaseHook.sol";
+import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {IExposureStateView} from "./interfaces/IArtemisInterfaces.sol";
+import {PoolId} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {ManagedPosition} from "./types/ArtemisTypes.sol";
+import {ExposureMath} from "./libraries/ExposureMath.sol";
+
+/// @title ArtemisHook
+/// @notice Emits bounded, absolute-target hedge signals on swaps in the managed
+/// pool. The hook NEVER calls a venue: it only reads pool state from StateView and
+/// computes the managed LP position's ETH exposure. Drift band, cooldown and an
+/// outstanding-request latch prevent overtrading while preserving the latest
+/// desired target until the controller acknowledges completion.
+contract ArtemisHook is BaseHook {
+    uint256 private constant BPS = 10_000;
+
+    IExposureStateView public immutable stateView;
+    address public immutable controller;
+    address public immutable owner;
+
+    bool public active;
+    uint64 public epochId;
+    ManagedPosition public managed;
+
+    uint256 public hedgeRatioBps = 6_500;
+    uint256 public driftBandBps = 200;
+    uint64 public cooldownSeconds = 60;
+
+    uint64 public lastSignalTime;
+    int256 public lastSignaledTarget;
+    int256 public latestDesiredTarget;
+    bool public requestOutstanding;
+    uint64 public nextRequestId = 1;
+
+    event HedgeTargetSet(
+        uint64 indexed epochId,
+        uint64 indexed requestId,
+        int256 targetWad,
+        uint256 ethExposureWad,
+        uint160 sqrtPriceX96,
+        uint64 timestamp
+    );
+    event ManagedPositionArmed(uint64 indexed epochId, ManagedPosition position, uint256 hedgeRatioBps);
+    event Disarmed(uint64 indexed epochId);
+    event RequestAcknowledged(uint64 indexed requestId);
+    event ParamsSet(uint256 hedgeRatioBps, uint256 driftBandBps, uint64 cooldownSeconds);
+
+    error Unauthorized();
+    error BadParams();
+    error NoRequestOutstanding();
+
+    modifier onlyController() {
+        if (msg.sender != controller) revert Unauthorized();
+        _;
+    }
+
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert Unauthorized();
+        _;
+    }
+
+    constructor(IPoolManager _manager, IExposureStateView _stateView, address _controller, address _owner)
+        BaseHook(_manager)
+    {
+        stateView = _stateView;
+        controller = _controller;
+        owner = _owner;
+    }
+
+    function getHookPermissions() public pure override returns (Hooks.Permissions memory permissions) {
+        return Hooks.Permissions({
+            beforeInitialize: false,
+            afterInitialize: false,
+            beforeAddLiquidity: false,
+            afterAddLiquidity: false,
+            beforeRemoveLiquidity: false,
+            afterRemoveLiquidity: false,
+            beforeSwap: false,
+            afterSwap: true,
+            beforeDonate: false,
+            afterDonate: false,
+            beforeSwapReturnDelta: false,
+            afterSwapReturnDelta: false,
+            afterAddLiquidityReturnDelta: false,
+            afterRemoveLiquidityReturnDelta: false
+        });
+    }
+
+    // --- controller / owner API -------------------------------------------
+
+    function armEpoch(uint64 _epochId, ManagedPosition calldata position, uint256 _hedgeRatioBps)
+        external
+        onlyController
+    {
+        if (_hedgeRatioBps > BPS) revert BadParams();
+        epochId = _epochId;
+        managed = position;
+        hedgeRatioBps = _hedgeRatioBps;
+        active = true;
+        lastSignalTime = 0;
+        lastSignaledTarget = 0;
+        latestDesiredTarget = 0;
+        requestOutstanding = false;
+        emit ManagedPositionArmed(_epochId, position, _hedgeRatioBps);
+    }
+
+    function disarm() external onlyController {
+        active = false;
+        requestOutstanding = false;
+        emit Disarmed(epochId);
+    }
+
+    /// @notice Called when the controller has confirmed/expired the outstanding
+    /// request. The next swap can then emit a fresh target for the latest state.
+    function acknowledge(uint64 requestId) external onlyController {
+        if (!requestOutstanding) revert NoRequestOutstanding();
+        requestOutstanding = false;
+        emit RequestAcknowledged(requestId);
+    }
+
+    /// @notice Force a zero target on unwind, ignoring drift band and cooldown.
+    function unwind() external onlyController {
+        uint64 id = nextRequestId++;
+        active = false;
+        requestOutstanding = false;
+        latestDesiredTarget = 0;
+        lastSignaledTarget = 0;
+        lastSignalTime = uint64(block.timestamp);
+        emit HedgeTargetSet(epochId, id, 0, 0, 0, uint64(block.timestamp));
+        emit Disarmed(epochId);
+    }
+
+    function setParams(uint256 _hedgeRatioBps, uint256 _driftBandBps, uint64 _cooldownSeconds) external onlyOwner {
+        if (_hedgeRatioBps > BPS || _driftBandBps > BPS) revert BadParams();
+        hedgeRatioBps = _hedgeRatioBps;
+        driftBandBps = _driftBandBps;
+        cooldownSeconds = _cooldownSeconds;
+        emit ParamsSet(_hedgeRatioBps, _driftBandBps, _cooldownSeconds);
+    }
+
+    // --- hook -------------------------------------------------------------
+
+    function _afterSwap(address, PoolKey calldata key, SwapParams calldata, BalanceDelta, bytes calldata)
+        internal
+        override
+        returns (bytes4, int128)
+    {
+        if (active && PoolId.unwrap(key.toId()) == managed.poolId) {
+            (uint160 sqrtPriceX96,,,) = stateView.getSlot0(PoolId.wrap(managed.poolId));
+            int256 exposure = ExposureMath.managedEthExposureWad(
+                sqrtPriceX96,
+                managed.tickLower,
+                managed.tickUpper,
+                managed.liquidity,
+                managed.token0IsEth,
+                managed.token0Decimals,
+                managed.token1Decimals
+            );
+            _maybeSignal(-(exposure * int256(hedgeRatioBps) / int256(BPS)), exposure, sqrtPriceX96);
+        }
+        return (IHooks.afterSwap.selector, 0);
+    }
+
+    function _maybeSignal(int256 target, int256 exposure, uint160 sqrtPriceX96) internal {
+        latestDesiredTarget = target;
+        if (requestOutstanding) return; // keep the latest target, wait for acknowledgement
+        if (lastSignalTime != 0 && block.timestamp < lastSignalTime + cooldownSeconds) return;
+        if (lastSignalTime != 0) {
+            uint256 drift = ExposureMath.abs(target - lastSignaledTarget);
+            uint256 band = ExposureMath.abs(lastSignaledTarget) * driftBandBps / BPS;
+            if (drift < band) return;
+        }
+
+        uint64 id = nextRequestId++;
+        _emitSignal(id, target, exposure, sqrtPriceX96);
+    }
+
+    function _emitSignal(uint64 id, int256 target, int256 exposure, uint160 sqrtPriceX96) internal {
+        lastSignaledTarget = target;
+        lastSignalTime = uint64(block.timestamp);
+        requestOutstanding = true;
+        emit HedgeTargetSet(epochId, id, target, uint256(exposure), sqrtPriceX96, uint64(block.timestamp));
+    }
+}

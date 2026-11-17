@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {Test} from "forge-std/Test.sol";
+import {BaseHook} from "v4-hooks-public/src/base/BaseHook.sol";
+import {HookMiner} from "v4-hooks-public/src/utils/HookMiner.sol";
+import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {ArtemisHook} from "../src/ArtemisHook.sol";
+import {IExposureStateView} from "../src/interfaces/IArtemisInterfaces.sol";
+import {MockStateView} from "../src/mocks/MockStateView.sol";
+import {ManagedPosition} from "../src/types/ArtemisTypes.sol";
+import {ExposureMath} from "../src/libraries/ExposureMath.sol";
+
+/// @dev Exposes the internal hook callback so tests can drive it directly without
+/// a full PoolManager swap fixture. Permission flags are still enforced by mining.
+contract ArtemisHookHarness is ArtemisHook {
+    constructor(IPoolManager manager, IExposureStateView stateView, address controller, address owner)
+        ArtemisHook(manager, stateView, controller, owner)
+    {}
+
+    function trigger(PoolKey calldata key, SwapParams calldata params, bytes calldata hookData) external {
+        _afterSwap(address(this), key, params, BalanceDelta.wrap(0), hookData);
+    }
+}
+
+contract ArtemisHookTest is Test {
+    uint256 private constant BPS = 10_000;
+    int24 private constant LOWER = -1000;
+    int24 private constant UPPER = 1000;
+
+    MockStateView internal stateView;
+    ArtemisHookHarness internal hook;
+    address internal weth = address(0xEeee);
+    address internal usdc = address(0xA0b8);
+    address internal controller = address(0xC0FFEE);
+
+    PoolKey internal key;
+    ManagedPosition internal position;
+
+    function setUp() public {
+        stateView = new MockStateView();
+        uint160 price = TickMath.getSqrtPriceAtTick(0);
+        stateView.setSlot0(price, 0);
+
+        bytes memory args = abi.encode(address(0), address(stateView), controller, address(this));
+        (address hookAddress, bytes32 salt) =
+            HookMiner.find(address(this), uint160(Hooks.AFTER_SWAP_FLAG), type(ArtemisHookHarness).creationCode, args);
+        hook = new ArtemisHookHarness{salt: salt}(IPoolManager(address(0)), stateView, controller, address(this));
+        require(address(hook) == hookAddress, "mined address mismatch");
+
+        key = PoolKey({
+            currency0: Currency.wrap(weth),
+            currency1: Currency.wrap(usdc),
+            fee: 3000,
+            tickSpacing: 60,
+            hooks: IHooks(address(hook))
+        });
+        PoolId poolId = PoolIdLibrary.toId(key);
+        position = ManagedPosition({
+            poolId: PoolId.unwrap(poolId),
+            tickLower: LOWER,
+            tickUpper: UPPER,
+            liquidity: 1e18,
+            token0IsEth: true,
+            token0Decimals: 18,
+            token1Decimals: 6
+        });
+    }
+
+    function _arm() internal {
+        vm.prank(controller);
+        hook.armEpoch(1, position, 6_500);
+    }
+
+    function _expectedTarget(uint160 price) internal view returns (int256 exposure, int256 target) {
+        exposure = ExposureMath.managedEthExposureWad(
+            price,
+            LOWER,
+            UPPER,
+            position.liquidity,
+            position.token0IsEth,
+            position.token0Decimals,
+            position.token1Decimals
+        );
+        // forge-lint: disable-next-line(unsafe-typecast) -- hedge ratio and BPS are small bounded uints
+        target = -(exposure * int256(hook.hedgeRatioBps()) / int256(BPS));
+    }
+
+    function _expectSignal(uint64 id, int256 target, uint256 exposure, uint160 price) internal {
+        vm.expectEmit(true, true, false, true, address(hook));
+        emit ArtemisHook.HedgeTargetSet(1, id, target, exposure, price, uint64(block.timestamp));
+    }
+
+    function test_signalUsesRangeAwareExposureAndHedgeRatio() public {
+        _arm();
+        uint160 price = TickMath.getSqrtPriceAtTick(0);
+        (int256 exposure, int256 target) = _expectedTarget(price);
+        _expectSignal(1, target, uint256(exposure), price);
+        vm.prank(address(0xBEEF));
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertEq(hook.lastSignaledTarget(), target);
+        assertEq(hook.requestOutstanding(), true);
+    }
+
+    function test_cooldownSuppressesRepeatedSignals() public {
+        hook.setParams(6_500, 0, 60);
+        _arm();
+        uint160 price = TickMath.getSqrtPriceAtTick(0);
+        (int256 exposure, int256 target) = _expectedTarget(price);
+        _expectSignal(1, target, uint256(exposure), price);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        vm.prank(controller);
+        hook.acknowledge(1);
+        // Same timestamp: suppressed by cooldown.
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertEq(hook.nextRequestId(), 2, "no second signal inside cooldown");
+        vm.warp(block.timestamp + 61);
+        _expectSignal(2, target, uint256(exposure), price);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+    }
+
+    function test_driftBandSuppressesSmallMovesButAllowsOutOfRangeUnwind() public {
+        hook.setParams(6_500, 500, 0);
+        _arm();
+        uint160 price0 = TickMath.getSqrtPriceAtTick(0);
+        (int256 exposure0, int256 target0) = _expectedTarget(price0);
+        _expectSignal(1, target0, uint256(exposure0), price0);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        vm.prank(controller);
+        hook.acknowledge(1);
+
+        // Small move within band: no new signal.
+        uint160 price1 = TickMath.getSqrtPriceAtTick(5);
+        stateView.setSlot0(price1, 5);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertEq(hook.nextRequestId(), 2);
+
+        // Out of range above: ETH exposure falls to zero -> zero target emitted.
+        uint160 price2 = TickMath.getSqrtPriceAtTick(UPPER + 100);
+        stateView.setSlot0(price2, UPPER + 100);
+        (, int256 target2) = _expectedTarget(price2);
+        assertEq(target2, 0);
+        _expectSignal(2, 0, 0, price2);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+    }
+
+    function test_outstandingRequestHoldsLatestUntilAcknowledged() public {
+        hook.setParams(6_500, 0, 0);
+        _arm();
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), ""); // request 1
+        assertEq(hook.requestOutstanding(), true);
+
+        uint160 price2 = TickMath.getSqrtPriceAtTick(UPPER + 100);
+        stateView.setSlot0(price2, UPPER + 100);
+        (, int256 target2) = _expectedTarget(price2);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), ""); // no new event while outstanding
+        assertEq(hook.nextRequestId(), 2);
+        assertEq(hook.latestDesiredTarget(), target2, "latest target preserved");
+
+        vm.prank(controller);
+        hook.acknowledge(1);
+        assertEq(hook.requestOutstanding(), false);
+        _expectSignal(2, target2, 0, price2);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+    }
+
+    function test_unwindEmitsZeroTargetIgnoringCooldown() public {
+        hook.setParams(6_500, 10_000, 1_000);
+        _arm();
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        vm.warp(block.timestamp + 1);
+        _expectSignal(2, 0, 0, 0);
+        vm.prank(controller);
+        hook.unwind();
+        assertEq(hook.active(), false);
+    }
+
+    function test_otherPoolAndDisarmedHookAreIgnored() public {
+        _arm();
+        PoolKey memory other = key;
+        other.fee = 100;
+        hook.trigger(other, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertEq(hook.nextRequestId(), 1);
+
+        vm.prank(controller);
+        hook.disarm();
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertEq(hook.nextRequestId(), 1);
+    }
+
+    function test_onlyControllerCanArm() public {
+        vm.expectRevert(ArtemisHook.Unauthorized.selector);
+        hook.armEpoch(1, position, 6_500);
+    }
+}
