@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Reproducible verification for Artemis. Fork test is opt-in because it needs RPC.
 set -euo pipefail
-cd "$(dirname "$0")/../contracts"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/../contracts"
 
 echo "== v4 contracts (solc 0.8.26) =="
 forge build
@@ -12,6 +13,13 @@ echo "== Reactive Omni contracts (solc 0.8.29) =="
 FOUNDRY_PROFILE=reactive forge build
 FOUNDRY_PROFILE=reactive forge fmt --check
 FOUNDRY_PROFILE=reactive forge test
+
+echo "== frontend =="
+cd "$SCRIPT_DIR/../frontend"
+pnpm typecheck
+pnpm lint
+pnpm build
+cd "$SCRIPT_DIR/../contracts"
 
 if [ "${RUN_UNIPERP_FORK_TEST:-false}" = "true" ]; then
   echo "== UniPerp live-fork simulation (NOT live evidence) =="
