@@ -1,0 +1,48 @@
+{
+  "_source": "uniiPERP/uniperp deployments.json + examples/contracts.ts at 4bfe71b; verified by fork test 2026-11-17",
+  "_warning": "The addresses in that project's README are a different, broken deployment (double margin lock). Do not use them.",
+  "chainId": 1301,
+  "rpcUrl": "https://sepolia.unichain.org",
+  "explorer": "https://sepolia.uniscan.xyz",
+  "tokens": {
+    "USDC": {
+      "address": "0x898d058e8f64D4e744b6B19f9967EdF1BAd9e111",
+      "decimals": 6,
+      "note": "Mock USDC; owner can mint (0xcFE743EA353d4d3D2c20C41C7d878B2cbA66DA0a)"
+    },
+    "VETH": {
+      "address": "0x03AFC3714cFB3B49CC8fe1CE23De2B24751D5d97",
+      "decimals": 18,
+      "note": "Mock virtual ETH; not bridgeable canonical ETH"
+    }
+  },
+  "core": {
+    "PoolManager": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
+    "PerpsHook": "0xFe66Ae40cec317ec314cD6865fe23D79281e9Ac8",
+    "PerpsRouter": "0x683d4203587827F5658E0D09A832dCe374343553",
+    "PositionManager": "0x5c5e20e9c600443040A770ce6A83840fdD1e4E22",
+    "PositionFactory": "0x3113ABFbb24e5c24764BA720130021aF34497706",
+    "PositionNFT": "0x6C2689A59C9089ee2e9c915ab08EcD52e4F489aB",
+    "MarginAccount": "0x7A191127944E3f5cC1C5D10B3991B03A82cAE791",
+    "MarketManager": "0x2a98c921688eD538833509772dd5E33e43a6215b",
+    "FundingOracle": "0x8B262Ed4d0A11326f201D6ef41539825cb89B35a",
+    "InsuranceFund": "0x2754BA7d581c9B1135Bb595baa030fEc47a06810",
+    "LiquidationEngine": "0x4A18FDa1A6F757Bbea5513A0fe56371FFb613b29"
+  },
+  "market": {
+    "identifier": "PoolId of PoolKey(currency0=VETH, currency1=USDC, fee=3000, tickSpacing=60, hooks=PerpsHook)",
+    "poolId": "computed on-chain via PoolIdLibrary.toId; do not use the stale poolId strings in upstream deployments.json",
+    "markPriceSource": "FundingOracle.getMarkPrice(poolId)",
+    "markPriceDecimals": 18,
+    "fundingUpdate": "FundingOracle.updateFunding(poolId) is permissionless; no paid Pyth payload needed on the tested path"
+  },
+  "positionSemantics": {
+    "idType": "uint256 ERC-721 token ID",
+    "adapterMustImplement": "IERC721Receiver",
+    "open": "USDC.approve(router); PerpsRouter.openPosition({poolKey, isLong:false, marginAmount:6dp, leverage:1e18-scaled, slippageBps, deadline})",
+    "increase": "open another short position (one adapter account = one epoch)",
+    "partialDecrease": "PerpsRouter.closePosition({tokenId, sizeBps<10000, ...})",
+    "fullClose": "PositionManager.closePosition(tokenId, markPrice) - router 100% close does not clear the NFT position",
+    "collateralReturn": "MarginAccount.freeBalance then MarginAccount.withdraw; full close unlocks all locked margin of the account"
+  }
+}

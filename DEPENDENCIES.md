@@ -63,10 +63,36 @@ Upstream code is imported through remappings; no upstream file was copied into
   yet. When math, vault structure, event schemas or tests are adopted, record the
   exact upstream revision, applicable license notice, reused file paths and every
   Artemis-specific modification in this file.
-- **UniPerp** (`uniiPERP/uniperp`): not yet integrated. `IHedgeVenue` is an
-  Artemis-authored abstraction, not UniPerp code. Real market identifiers,
-  position ID semantics, collateral asset and margin model must be confirmed and
-  recorded here before the adapter is pointed at a live venue.
+- **UniPerp** (`uniiPERP/uniperp`, inspected at `4bfe71b`): a fork feasibility
+  check passed on a live Unichain Sepolia fork
+  (`test/UniPerpFeasibility.fork.t.sol`, run with
+  `RUN_UNIPERP_FORK_TEST=true UNICHAIN_SEPOLIA_RPC_URL=https://sepolia.unichain.org forge test --match-contract UniPerpFeasibilityForkTest -vv`;
+  skipped by default so the normal suite needs no RPC).
+  It opened a short, updated funding, increased exposure with a second position,
+  partially closed, and fully flattened with collateral returned. This is a fork
+  simulation, NOT live evidence. The adapter still needs these changes:
+  - Positions are ERC-721 `uint256` token IDs, not `uint64`; the adapter must
+    implement `IERC721Receiver` (a contract account receives the NFT).
+  - `PerpsRouter.openPosition` takes USDC margin (6 decimals) + WAD leverage and
+    derives `sizeBase`; it does not accept an absolute ETH size. Exact target
+    sizing must be derived from `FundingOracle.getMarkPrice(poolId)`.
+  - Increase exposure = open another position; partial decrease =
+    `PerpsRouter.closePosition(sizeBps)` with a non-zero remainder; full flatten
+    must use `PositionManager.closePosition(tokenId, markPrice)` because the
+    router's 100% close leaves the NFT size unchanged
+    (`PositionFactory.updatePosition` returns false for `newSizeBase == 0`).
+  - `PositionManager.closePosition` unlocks ALL of the account's locked margin,
+    so one adapter account must hold at most one epoch's positions.
+  - `FundingOracle.getMarkPrice` reads the already-published Pyth price and
+    `updateFunding(poolId)` is permissionless: no operator-only keeper or paid
+    payload is required for the tested path.
+  - `IHedgeVenue` is Artemis-authored, not UniPerp code.
+
+  **Address conflict resolved:** the README lists a different deployment
+  (router `0x48f20d...`). Both address sets have code, but a fork short on the
+  README set reverts with `InsufficientFreeBalance`: its router locks margin
+  twice (once itself, once in PositionManager). Use the `deployments.json` /
+  `examples/contracts.ts` set recorded in `deployments/config.example.json`.
 - **Reactive Omni**: `ArtemisReactive` and `ArtemisCallback` are implemented
   against the pinned current library and tested with labelled local doubles for
   the system contract and callback proxy. They are not deployed. Resolve the
