@@ -45,11 +45,14 @@
     "browserFetchOnlyForUserActions": true
   },
   "reactive": {
-    "systemContract": null,
+    "systemContract": "0x8888888888888888888888888888888888888888",
+    "legacyCronContract": "0x0000000000000000000000000000000000fffFfF",
+    "cron100Topic0": "0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70",
     "callbackProxy": null,
     "artemisReactive": null,
-    "subscriptionId": null,
-    "source": "TODO: resolve pinned current API addresses from official docs"
+    "artemisCallback": null,
+    "source": "TODO: resolve current callback proxy address from official docs; do not reuse Lambda addresses",
+    "deploymentOrder": "reactive -> callback (immutable sender) -> setCallbackRecipient -> fund both chains"
   },
   "strategy": {
     "hedgeRatioBps": 6500,

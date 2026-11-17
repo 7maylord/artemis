@@ -3,6 +3,7 @@
 @nomad-xyz/=lib/v4-hooks-public/lib/slipstream/lib/ExcessivelySafeCall/
 @openzeppelin/contracts-upgradeable/=lib/v4-hooks-public/lib/openzeppelin-contracts-upgradeable/contracts/
 @openzeppelin/contracts/=lib/v4-hooks-public/lib/openzeppelin-contracts/contracts/
+@reactive/=lib/reactive-lib-omni/
 @pancakeswap/v3-core/=lib/v4-hooks-public/lib/pancake-v3-contracts/projects/v3-core/contracts/
 @protocol-fees/=lib/v4-hooks-public/lib/protocol-fees/src/
 @solidity-parser/=lib/v4-hooks-public/lib/slipstream/node_modules/solhint/node_modules/@solidity-parser/

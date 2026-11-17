@@ -16,6 +16,9 @@ for milestones and `../DEPENDENCIES.md` for pins and provenance.
 | `src/interfaces/` | Narrow venue, collateral, hook and price-view interfaces |
 | `src/mocks/` | **Labelled local test doubles only** - not live venue/automation evidence |
 | `test/` | Unit + fuzz tests for each component |
+| `src-reactive/ArtemisReactive.sol` | Lasna signal relay, guards, callback requests (Solc 0.8.29) |
+| `src-reactive/ArtemisCallback.sol` | Destination dispatcher with proxy + reactive-sender auth (Solc 0.8.29) |
+| `test-reactive/` | Omni relay tests with labelled system/proxy doubles |
 
 ## Commands
 
@@ -24,7 +27,11 @@ forge build
 forge fmt --check
 forge test
 forge lint
+FOUNDRY_PROFILE=reactive forge test
 ```
+
+The two profiles use different Solc versions (0.8.26 for v4, 0.8.29 for
+reactive-lib-omni); see `../DEPENDENCIES.md`.
 
 ## Integration status
 

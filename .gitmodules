@@ -1,3 +1,6 @@
 [submodule "contracts/lib/v4-hooks-public"]
 	path = contracts/lib/v4-hooks-public
 	url = https://github.com/Uniswap/v4-hooks-public
+[submodule "contracts/lib/reactive-lib-omni"]
+	path = contracts/lib/reactive-lib-omni
+	url = https://github.com/Reactive-Network/reactive-lib-omni.git

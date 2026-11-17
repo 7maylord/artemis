@@ -13,6 +13,20 @@ upstream source is adopted.
 | v4-core | nested in v4-hooks-public | `d153b048868a60c2403a3ef5b2301bb247884d46` | MIT | `PoolManager`, `IHooks`, `FullMath`, `TickMath`, `FixedPoint96`, reference `LiquidityAmounts` in tests |
 | v4-periphery | nested in v4-hooks-public | `07336f2144f522874e2c3c85e04d1d3f8d5fa471` | MIT | State view interfaces, `LiquidityAmounts` reference math |
 | OpenZeppelin Contracts | nested in v4-hooks-public | `45f032d1bcf1a88b7bc90154d7eef76c87bf9d45` | MIT | `IERC20`, `SafeERC20`, `IERC20Metadata` |
+| reactive-lib-omni | `Reactive-Network/reactive-lib-omni` | `3ade0dcf1d27e67e5783ef807e73a1b9e0c0cce8` (git submodule) | UNLICENSED (per upstream) | `AbstractReactive`, `AbstractCallback`, `ISystemContract`, `IReactive`, `IPayable` |
+
+### Two compiler profiles (deliberate, not an accident)
+
+v4-core pins `pragma solidity 0.8.26`; reactive-lib-omni requires `^0.8.29`.
+They cannot share one compilation. `contracts/foundry.toml` therefore has:
+
+- default profile: Solidity `0.8.26`, `src`/`test`/`out` — all v4 Artemis contracts.
+- `[profile.reactive]`: Solidity `0.8.29`, `src-reactive`/`test-reactive`/`out-reactive`
+  — only `ArtemisReactive` and `ArtemisCallback` plus their narrow interfaces.
+
+Run both: `forge test` and `FOUNDRY_PROFILE=reactive forge test`. The two sides
+communicate through plain ABI interfaces (`IOmniDependencies.sol`), so no v4
+source is pulled into the 0.8.29 build.
 | Solidity compiler | SVM | `0.8.26` (pinned in `contracts/foundry.toml`) | n/a | Matches pinned v4-core (`pragma solidity 0.8.26`) |
 
 Remappings live in `contracts/remappings.txt`. `forge build` must be reproducible
@@ -53,10 +67,13 @@ Upstream code is imported through remappings; no upstream file was copied into
   Artemis-authored abstraction, not UniPerp code. Real market identifiers,
   position ID semantics, collateral asset and margin model must be confirmed and
   recorded here before the adapter is pointed at a live venue.
-- **Reactive Omni**: `ArtemisReactive` is not implemented. The current API,
-  callback proxy addresses, subscription model and Lasna contract addresses must
-  be resolved from official docs at deployment; do not reuse Lambda's historical
-  addresses or ReactVM identifiers.
+- **Reactive Omni**: `ArtemisReactive` and `ArtemisCallback` are implemented
+  against the pinned current library and tested with labelled local doubles for
+  the system contract and callback proxy. They are not deployed. Resolve the
+  current callback proxy address from official docs before deployment; do not
+  reuse Lambda's historical addresses or ReactVM identifiers. Deployment order:
+  reactive first, callback second (its `_CALLBACK_SENDER` is immutable), then
+  `setCallbackRecipient` on the reactive contract.
 
 ## Labelled test doubles (never live evidence)
 
