@@ -1,36 +1,57 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Artemis frontend
 
-## Getting Started
+Static Next.js 16 dashboard for the managed LP + capped-coverage strategy on
+Unichain Sepolia. No server routes, database, signing service, or privileged key.
 
-First, run the development server:
+Pages:
+- `/` — overview: epoch state, hedge exposure, coverage reserve, contract addresses.
+- `/lp` — enrollment, cancellation, target/confirmed exposure, settlement and redemption.
+- `/underwriter` — deposit/redeem, reserved vs free capital, premiums, claims, frozen-state explanations.
+- `/activity` — deployment-block-bounded, chunked log reads with explorer links and explicit partial-read errors.
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env.local
+# fill in deployed contract addresses and an optional RPC override
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Environment variables (all browser-safe; never put a wallet private key here):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_RPC_URL` | Optional primary RPC; falls back to `https://sepolia.unichain.org` |
+| `NEXT_PUBLIC_USDC_ADDRESS` | USDC token used by the strategy |
+| `NEXT_PUBLIC_LP_VAULT_ADDRESS` | `ArtemisVault` |
+| `NEXT_PUBLIC_UNDERWRITER_ADDRESS` | `UnderwriterVault` |
+| `NEXT_PUBLIC_SETTLEMENT_ADDRESS` | `EpochSettlement` (display only) |
+| `NEXT_PUBLIC_ADAPTER_ADDRESS` | `UniPerpHedgeAdapter` |
+| `NEXT_PUBLIC_HOOK_ADDRESS` | `ArtemisHook` (display only) |
+| `NEXT_PUBLIC_DEPLOYMENT_BLOCK` | Lower bound for activity log reads |
+| `NEXT_PUBLIC_DEMO_FIXTURES` | `1` enables a visible demo-fixture banner. Off by default. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+With no addresses configured the UI explicitly reports that it cannot establish
+current state; it does not substitute placeholder data.
 
-## Learn More
+## Behaviour
 
-To learn more about Next.js, take a look at the following resources:
+- Contract views are authoritative. Reads are polled every 6s (10s for activity),
+  survive tab backgrounding, refresh on reconnect, and keep the last good value
+  with a visible error when RPC fails.
+- Wallet actions use the injected EIP-1193 provider. Wrong chain, rejection and
+  replacement are surfaced. Transaction hashes persist across reload and are
+  reconciled with receipts in the background.
+- Oracle payloads are never fetched or signed by this UI for unattended work.
+  Automation is external (Reactive + venue services).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Checks
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm typecheck
+pnpm lint
+pnpm build
+```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`pnpm build` produces a static site in `out/`.
