@@ -95,6 +95,26 @@ library ExposureMath {
         exposureWad = int256(toWad(ethRaw, ethDecimals));
     }
 
+    /// @notice Derive a WAD quote-per-ETH price from a v4 sqrt price.
+    /// @dev Supports both token orders. Assumes standard tokens with <= 18 decimals.
+    function priceWadFromSqrtPriceX96(
+        uint160 sqrtPriceX96,
+        bool token0IsEth,
+        uint8 token0Decimals,
+        uint8 token1Decimals
+    ) internal pure returns (uint256) {
+        require(token0Decimals <= 18 && token1Decimals <= 18, "bad decimals");
+        if (token0IsEth) {
+            // rawPrice = token1_raw / token0_raw = sqrtP^2 / 2^192
+            uint256 rawPrice = FullMath.mulDiv(sqrtPriceX96, sqrtPriceX96, uint256(1) << 192);
+            return rawPrice * (10 ** (18 + token0Decimals - token1Decimals));
+        }
+        // Inverse: quote is token0, ETH is token1. Split the division to avoid overflow.
+        uint256 scale = 10 ** (18 + token1Decimals - token0Decimals);
+        uint256 intermediate = FullMath.mulDiv(scale, uint256(1) << 96, sqrtPriceX96);
+        return FullMath.mulDiv(intermediate, uint256(1) << 96, sqrtPriceX96);
+    }
+
     /// @notice Unsigned absolute value of a signed WAD amount.
     function abs(int256 value) internal pure returns (uint256) {
         return value < 0 ? uint256(-value) : uint256(value);

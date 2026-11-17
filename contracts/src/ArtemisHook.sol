@@ -39,18 +39,21 @@ contract ArtemisHook is BaseHook {
     int256 public latestDesiredTarget;
     bool public requestOutstanding;
     uint64 public nextRequestId = 1;
+    address public acknowledger;
 
     event HedgeTargetSet(
         uint64 indexed epochId,
         uint64 indexed requestId,
         int256 targetWad,
         uint256 ethExposureWad,
+        uint256 priceWad,
         uint160 sqrtPriceX96,
         uint64 timestamp
     );
     event ManagedPositionArmed(uint64 indexed epochId, ManagedPosition position, uint256 hedgeRatioBps);
     event Disarmed(uint64 indexed epochId);
     event RequestAcknowledged(uint64 indexed requestId);
+    event AcknowledgerSet(address acknowledger);
     event ParamsSet(uint256 hedgeRatioBps, uint256 driftBandBps, uint64 cooldownSeconds);
 
     error Unauthorized();
@@ -118,9 +121,16 @@ contract ArtemisHook is BaseHook {
         emit Disarmed(epochId);
     }
 
-    /// @notice Called when the controller has confirmed/expired the outstanding
-    /// request. The next swap can then emit a fresh target for the latest state.
-    function acknowledge(uint64 requestId) external onlyController {
+    function setAcknowledger(address _acknowledger) external onlyController {
+        acknowledger = _acknowledger;
+        emit AcknowledgerSet(_acknowledger);
+    }
+
+    /// @notice Called when the controller (or the authorized callback dispatcher)
+    /// has confirmed/expired the outstanding request. The next swap can then emit
+    /// a fresh target for the latest state.
+    function acknowledge(uint64 requestId) external {
+        if (msg.sender != controller && msg.sender != acknowledger) revert Unauthorized();
         if (!requestOutstanding) revert NoRequestOutstanding();
         requestOutstanding = false;
         emit RequestAcknowledged(requestId);
@@ -134,7 +144,7 @@ contract ArtemisHook is BaseHook {
         latestDesiredTarget = 0;
         lastSignaledTarget = 0;
         lastSignalTime = uint64(block.timestamp);
-        emit HedgeTargetSet(epochId, id, 0, 0, 0, uint64(block.timestamp));
+        emit HedgeTargetSet(epochId, id, 0, 0, 0, 0, uint64(block.timestamp));
         emit Disarmed(epochId);
     }
 
@@ -164,12 +174,15 @@ contract ArtemisHook is BaseHook {
                 managed.token0Decimals,
                 managed.token1Decimals
             );
-            _maybeSignal(-(exposure * int256(hedgeRatioBps) / int256(BPS)), exposure, sqrtPriceX96);
+            uint256 priceWad = ExposureMath.priceWadFromSqrtPriceX96(
+                sqrtPriceX96, managed.token0IsEth, managed.token0Decimals, managed.token1Decimals
+            );
+            _maybeSignal(-(exposure * int256(hedgeRatioBps) / int256(BPS)), exposure, priceWad, sqrtPriceX96);
         }
         return (IHooks.afterSwap.selector, 0);
     }
 
-    function _maybeSignal(int256 target, int256 exposure, uint160 sqrtPriceX96) internal {
+    function _maybeSignal(int256 target, int256 exposure, uint256 priceWad, uint160 sqrtPriceX96) internal {
         latestDesiredTarget = target;
         if (requestOutstanding) return; // keep the latest target, wait for acknowledgement
         if (lastSignalTime != 0 && block.timestamp < lastSignalTime + cooldownSeconds) return;
@@ -180,13 +193,13 @@ contract ArtemisHook is BaseHook {
         }
 
         uint64 id = nextRequestId++;
-        _emitSignal(id, target, exposure, sqrtPriceX96);
+        _emitSignal(id, target, exposure, priceWad, sqrtPriceX96);
     }
 
-    function _emitSignal(uint64 id, int256 target, int256 exposure, uint160 sqrtPriceX96) internal {
+    function _emitSignal(uint64 id, int256 target, int256 exposure, uint256 priceWad, uint160 sqrtPriceX96) internal {
         lastSignaledTarget = target;
         lastSignalTime = uint64(block.timestamp);
         requestOutstanding = true;
-        emit HedgeTargetSet(epochId, id, target, uint256(exposure), sqrtPriceX96, uint64(block.timestamp));
+        emit HedgeTargetSet(epochId, id, target, uint256(exposure), priceWad, sqrtPriceX96, uint64(block.timestamp));
     }
 }

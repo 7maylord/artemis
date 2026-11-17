@@ -44,4 +44,6 @@ contract MockArtemisHook is IArtemisHook {
         armed = false;
         ++disarms;
     }
+
+    function setAcknowledger(address) external override {}
 }

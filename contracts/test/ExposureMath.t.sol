@@ -72,6 +72,14 @@ contract ExposureMathTest is Test {
         assertEq(ExposureMath.toWad(123, 0), 123e18, "whole units -> WAD");
     }
 
+    function test_priceWadFromSqrtPriceHandlesBothTokenOrders() public pure {
+        uint160 sqrtP = TickMath.getSqrtPriceAtTick(0); // raw price = 1
+        // token0 ETH (18), token1 quote (6): 1 raw quote/raw ETH = 1e12 quote/ETH = 1e30 WAD
+        assertEq(ExposureMath.priceWadFromSqrtPriceX96(sqrtP, true, 18, 6), 1e30);
+        // token0 quote (6), token1 ETH (18): reciprocal is also 1 at tick 0
+        assertEq(ExposureMath.priceWadFromSqrtPriceX96(sqrtP, false, 6, 18), 1e30);
+    }
+
     function test_zeroLiquidityHasZeroExposure() public view {
         assertEq(ExposureMath.managedEthExposureWad(TickMath.getSqrtPriceAtTick(0), LOWER, UPPER, 0, true, 18, 6), 0);
     }

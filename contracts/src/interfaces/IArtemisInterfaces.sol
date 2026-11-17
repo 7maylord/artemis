@@ -24,4 +24,6 @@ interface IArtemisHook {
     function armEpoch(uint64 epochId, ManagedPosition calldata position, uint256 hedgeRatioBps) external;
 
     function disarm() external;
+
+    function setAcknowledger(address acknowledger_) external;
 }

@@ -52,6 +52,7 @@ contract ArtemisVault {
     event EpochFinalized(uint64 indexed epochId, uint256 totalProceeds);
     event Redeemed(uint64 indexed epochId, address indexed account, uint256 amount);
     event NextEpochStarted(uint64 indexed epochId);
+    event HookAcknowledgerSet(address acknowledger);
 
     error Unauthorized();
     error BadState(EpochState expected, EpochState actual);
@@ -194,6 +195,12 @@ contract ArtemisVault {
         _redeem(epochId);
     }
 
+    /// @notice Authorize the Omni callback dispatcher to acknowledge resolved hook signals.
+    function setHookAcknowledger(address acknowledger_) external onlyOwner {
+        hook.setAcknowledger(acknowledger_);
+        emit HookAcknowledgerSet(acknowledger_);
+    }
+
     // --- close and settlement --------------------------------------------
 
     function beginClose() external onlyOwner inState(EpochState.Active) {
@@ -246,6 +253,12 @@ contract ArtemisVault {
 
     function getEpoch(uint64 epochId) external view returns (Epoch memory) {
         return _epochs[epochId];
+    }
+
+    /// @notice True when the active epoch's deadline passed and close is due.
+    function epochCloseDue() external view returns (bool) {
+        Epoch storage epoch = _epochs[currentEpochId];
+        return state == EpochState.Active && epoch.startedAt != 0 && block.timestamp >= epoch.startedAt + epoch.duration;
     }
 
     function entitlement(uint64 epochId, address account) external view returns (uint256) {

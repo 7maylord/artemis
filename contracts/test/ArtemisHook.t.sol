@@ -94,16 +94,22 @@ contract ArtemisHookTest is Test {
         target = -(exposure * int256(hook.hedgeRatioBps()) / int256(BPS));
     }
 
-    function _expectSignal(uint64 id, int256 target, uint256 exposure, uint160 price) internal {
+    function _priceWad(uint160 priceX96) internal view returns (uint256) {
+        return ExposureMath.priceWadFromSqrtPriceX96(
+            priceX96, position.token0IsEth, position.token0Decimals, position.token1Decimals
+        );
+    }
+
+    function _expectSignal(uint64 id, int256 target, uint256 exposure, uint256 priceWad, uint160 priceX96) internal {
         vm.expectEmit(true, true, false, true, address(hook));
-        emit ArtemisHook.HedgeTargetSet(1, id, target, exposure, price, uint64(block.timestamp));
+        emit ArtemisHook.HedgeTargetSet(1, id, target, exposure, priceWad, priceX96, uint64(block.timestamp));
     }
 
     function test_signalUsesRangeAwareExposureAndHedgeRatio() public {
         _arm();
         uint160 price = TickMath.getSqrtPriceAtTick(0);
         (int256 exposure, int256 target) = _expectedTarget(price);
-        _expectSignal(1, target, uint256(exposure), price);
+        _expectSignal(1, target, uint256(exposure), _priceWad(price), price);
         vm.prank(address(0xBEEF));
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
         assertEq(hook.lastSignaledTarget(), target);
@@ -115,7 +121,7 @@ contract ArtemisHookTest is Test {
         _arm();
         uint160 price = TickMath.getSqrtPriceAtTick(0);
         (int256 exposure, int256 target) = _expectedTarget(price);
-        _expectSignal(1, target, uint256(exposure), price);
+        _expectSignal(1, target, uint256(exposure), _priceWad(price), price);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
         vm.prank(controller);
         hook.acknowledge(1);
@@ -123,7 +129,7 @@ contract ArtemisHookTest is Test {
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
         assertEq(hook.nextRequestId(), 2, "no second signal inside cooldown");
         vm.warp(block.timestamp + 61);
-        _expectSignal(2, target, uint256(exposure), price);
+        _expectSignal(2, target, uint256(exposure), _priceWad(price), price);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
     }
 
@@ -132,7 +138,7 @@ contract ArtemisHookTest is Test {
         _arm();
         uint160 price0 = TickMath.getSqrtPriceAtTick(0);
         (int256 exposure0, int256 target0) = _expectedTarget(price0);
-        _expectSignal(1, target0, uint256(exposure0), price0);
+        _expectSignal(1, target0, uint256(exposure0), _priceWad(price0), price0);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
         vm.prank(controller);
         hook.acknowledge(1);
@@ -148,7 +154,7 @@ contract ArtemisHookTest is Test {
         stateView.setSlot0(price2, UPPER + 100);
         (, int256 target2) = _expectedTarget(price2);
         assertEq(target2, 0);
-        _expectSignal(2, 0, 0, price2);
+        _expectSignal(2, 0, 0, _priceWad(price2), price2);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
     }
 
@@ -168,7 +174,7 @@ contract ArtemisHookTest is Test {
         vm.prank(controller);
         hook.acknowledge(1);
         assertEq(hook.requestOutstanding(), false);
-        _expectSignal(2, target2, 0, price2);
+        _expectSignal(2, target2, 0, _priceWad(price2), price2);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
     }
 
@@ -177,7 +183,7 @@ contract ArtemisHookTest is Test {
         _arm();
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
         vm.warp(block.timestamp + 1);
-        _expectSignal(2, 0, 0, 0);
+        _expectSignal(2, 0, 0, 0, 0);
         vm.prank(controller);
         hook.unwind();
         assertEq(hook.active(), false);
