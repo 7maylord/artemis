@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.29;
+
+import {Test} from "forge-std/Test.sol";
+import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+import {ArtemisCallback} from "../src-reactive/ArtemisCallback.sol";
+import {IHedgeRequestSink, IEpochDeadline, IHookAck} from "../src-reactive/interfaces/IOmniDependencies.sol";
+
+contract MockSink is IHedgeRequestSink {
+    uint64 public nextId = 1;
+    uint64 public lastRequestId;
+    uint64 public fulfilledId;
+    uint64 public expiredId;
+    uint256 public reconciles;
+    int256 public lastTarget;
+
+    function requestExposure(uint64, int256 targetWad_, uint256, uint256, uint256, uint64)
+        external
+        override
+        returns (uint64)
+    {
+        lastTarget = targetWad_;
+        lastRequestId = nextId++;
+        return lastRequestId;
+    }
+
+    function fulfill(uint64 requestId_) external override {
+        fulfilledId = requestId_;
+    }
+
+    function expire(uint64 requestId_) external override {
+        expiredId = requestId_;
+    }
+
+    function reconcile() external override {
+        ++reconciles;
+    }
+}
+
+contract MockEpochDeadline is IEpochDeadline {
+    uint64 public epoch = 1;
+    bool public due;
+
+    function currentEpochId() external view override returns (uint64) {
+        return epoch;
+    }
+
+    function epochCloseDue() external view override returns (bool) {
+        return due;
+    }
+
+    function setEpoch(uint64 value) external {
+        epoch = value;
+    }
+
+    function setDue(bool value) external {
+        due = value;
+    }
+}
+
+contract MockHookAck is IHookAck {
+    uint64 public lastAcked;
+
+    function acknowledge(uint64 requestId_) external override {
+        lastAcked = requestId_;
+    }
+}
+
+contract MockProxy {
+    /// @dev Simulates the proxy overwriting the first 160 bits of the payload
+    /// with the reactive contract's address.
+    function deliver(address reactive_, address target, bytes calldata payload) external {
+        bytes memory p = payload;
+        bytes20 sender = bytes20(reactive_);
+        // Selector is 4 bytes; the address occupies the last 20 bytes of the
+        // first 32-byte ABI word (12 bytes of left padding precede it).
+        for (uint256 i; i < 20; ++i) {
+            p[16 + i] = sender[i];
+        }
+        (bool ok,) = target.call(p);
+        require(ok, "proxy call failed");
+    }
+
+    function callTarget(address target, bytes calldata payload) external {
+        (bool ok,) = target.call(payload);
+        require(ok, "proxy call failed");
+    }
+}
+
+contract MockSystemContract {
+    struct Callback {
+        uint256 chainId;
+        address recipient;
+        uint64 gasLimit;
+        bytes payload;
+    }
+
+    Callback[] public callbacks;
+
+    function debt(address) external pure returns (uint256) {
+        return 0;
+    }
+
+    function subscribe(uint256, address, uint256, uint256, uint256, uint256) external {}
+
+    function unsubscribe(uint256, address, uint256, uint256, uint256, uint256) external {}
+
+    receive() external payable {}
+
+    function requestCallbackV_1_0(Callback memory config_) external {
+        callbacks.push(config_);
+    }
+
+    function count() external view returns (uint256) {
+        return callbacks.length;
+    }
+}
+
+contract ArtemisCallbackTest is Test {
+    MockProxy internal proxy;
+    ArtemisCallback internal callback;
+    MockSink internal sink;
+    MockEpochDeadline internal epochs;
+    MockHookAck internal hook;
+
+    address internal reactive = address(0xAAAA);
+    address internal otherReactive = address(0xBBBB);
+    uint64 internal constant SIGNAL_ID = 42;
+
+    function setUp() public {
+        vm.warp(1_000_000);
+        proxy = new MockProxy();
+        sink = new MockSink();
+        epochs = new MockEpochDeadline();
+        hook = new MockHookAck();
+        callback = new ArtemisCallback(
+            IPayable(payable(address(proxy))), reactive, address(sink), address(epochs), address(hook)
+        );
+    }
+
+    function test_onlyProxyCanDeliverCallbacks() public {
+        vm.expectRevert();
+        callback.executeHedge(
+            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+        );
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+        );
+        assertEq(sink.lastTarget(), -2e18);
+    }
+
+    function test_onlyAuthorizedReactiveInjectedAddressIsAccepted() public {
+        bytes memory payload = abi.encodeWithSignature(
+            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint64,uint64,uint64)",
+            otherReactive,
+            uint64(1),
+            SIGNAL_ID,
+            int256(-2e18),
+            uint256(2000e18),
+            uint256(0),
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            uint64(1)
+        );
+        vm.expectRevert();
+        proxy.callTarget(address(callback), payload);
+    }
+
+    function test_duplicateSignalAndStaleEpochAreSkipped() public {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+        );
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 2
+        );
+        assertEq(sink.nextId(), 2, "duplicate did not dispatch");
+
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 2, 99, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 3
+        );
+        assertEq(sink.nextId(), 2, "wrong epoch did not dispatch");
+    }
+
+    function test_expiredAndStaleObservationsAreSkipped() public {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 1, 1, -2e18, 2000e18, 0, uint64(block.timestamp - 1), uint64(block.timestamp), 1
+        );
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 1, 2, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp - 61), 2
+        );
+        assertEq(sink.nextId(), 1);
+    }
+
+    function test_settlementReconcilesAndReleasesHookLatch() public {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+        );
+        vm.prank(address(proxy));
+        callback.settleHedge(reactive, 1, 2, false, uint64(block.timestamp));
+        assertEq(sink.fulfilledId(), 1);
+        assertEq(hook.lastAcked(), SIGNAL_ID);
+
+        vm.prank(address(proxy));
+        callback.settleHedge(reactive, 1, 3, true, uint64(block.timestamp));
+        assertEq(sink.expiredId(), 0, "duplicate settlement skipped");
+    }
+
+    function test_scheduledCheckReconcilesAndReportsCloseDue() public {
+        epochs.setDue(true);
+        vm.prank(address(proxy));
+        callback.scheduledCheck(reactive, 7, uint64(block.timestamp));
+        assertEq(sink.reconciles(), 1);
+    }
+
+    function test_forgedCallbackViaProxyFails() public {
+        bytes memory payload = abi.encodeWithSignature(
+            "scheduledCheck(address,uint64,uint64)", otherReactive, uint64(1), uint64(block.timestamp)
+        );
+        vm.expectRevert();
+        proxy.callTarget(address(callback), payload);
+    }
+}
