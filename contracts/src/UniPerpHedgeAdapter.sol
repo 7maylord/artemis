@@ -24,9 +24,10 @@ contract UniPerpHedgeAdapter {
     IERC20 public immutable collateralAsset;
     IHedgeVenue public immutable venue;
     uint256 public immutable marketId;
-    address public immutable vault;
+    address public vault;
     address public immutable controller;
     address public immutable owner;
+    address public settlement;
 
     bool public paused;
     uint256 public minMarginRatioWad = 0.1e18;
@@ -77,13 +78,25 @@ contract UniPerpHedgeAdapter {
         _;
     }
 
+    modifier onlyVaultOrSettlement() {
+        if (msg.sender != vault && msg.sender != settlement) revert Unauthorized();
+        _;
+    }
+
     modifier onlyController() {
-        if (msg.sender != controller) revert Unauthorized();
+        if (msg.sender != controller && msg.sender != settlement) revert Unauthorized();
+        // Settlement must still be able to unwind while ordinary signals are halted.
+        if (paused && msg.sender != settlement) revert Paused();
         _;
     }
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert Unauthorized();
+        _;
+    }
+
+    modifier onlyOwnerOrSettlement() {
+        if (msg.sender != owner && msg.sender != settlement) revert Unauthorized();
         _;
     }
 
@@ -105,12 +118,20 @@ contract UniPerpHedgeAdapter {
 
     // --- configuration ----------------------------------------------------
 
+    function setSettlement(address value) external onlyOwner {
+        settlement = value;
+    }
+
+    function setVault(address value) external onlyOwner {
+        vault = value;
+    }
+
     function setMinMarginRatioWad(uint256 value) external onlyOwner {
         minMarginRatioWad = value;
         emit MinMarginRatioSet(value);
     }
 
-    function setPaused(bool value) external onlyOwner {
+    function setPaused(bool value) external onlyOwnerOrSettlement {
         paused = value;
         emit PausedSet(value);
     }
@@ -126,7 +147,7 @@ contract UniPerpHedgeAdapter {
         emit CollateralDeposited(amount);
     }
 
-    function withdrawCollateral(uint256 amount) external onlyVault {
+    function withdrawCollateral(uint256 amount) external onlyVaultOrSettlement {
         if (pendingRequestId != 0) revert StillPending();
         if (aggregateVenueExposureWad() != 0) revert NonzeroExposure();
         if (amount > depositedCollateral) revert InsufficientCollateral();
@@ -148,7 +169,7 @@ contract UniPerpHedgeAdapter {
         uint256 maxSlippageBps,
         uint64 expiry
     ) external onlyController returns (uint64 requestId) {
-        if (paused) revert Paused();
+        if (paused && msg.sender != settlement) revert Paused();
         if (pendingRequestId != 0) revert ActiveRequest();
         if (targetWad > 0) revert BadTarget(); // MVP: shorts only
         if (ethPriceWad == 0) revert BadPrice();
@@ -220,7 +241,7 @@ contract UniPerpHedgeAdapter {
     }
 
     /// @notice Owner recovery path when paused: close every open venue position.
-    function emergencyCloseAll(uint256 maxPriceWad) external onlyOwner {
+    function emergencyCloseAll(uint256 maxPriceWad) external onlyOwnerOrSettlement {
         uint256 count = _positionCount();
         for (uint256 i; i < count; ++i) {
             uint256 id = venue.ownedPositionIdAt(address(this), 0);

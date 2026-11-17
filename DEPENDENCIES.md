@@ -50,6 +50,11 @@ These files are new work for this event, not copies of Lambda or v4-hooks code:
   pull-based redemption and nontransferable internal receipts.
 - `contracts/src/ArtemisHook.sol` — original signal-only hook (drift band,
   cooldown, outstanding-request latch, zero-target unwind).
+- `contracts/src/UnderwriterVault.sol` and `contracts/src/EpochSettlement.sol` —
+  original reserved-coverage and settlement code. ERC-4626 accounting comes from
+  the pinned OpenZeppelin dependency; the policy/reservation/freeze and close
+  state machine are Artemis code. Insolvency handling currently freezes exits
+  and claims rather than completing a pro-rata recovery snapshot (known gap).
 - `contracts/src/interfaces/*`, `contracts/src/mocks/*`, `contracts/test/*` —
   original interfaces, labelled local doubles and tests.
 

@@ -20,7 +20,8 @@ contract ArtemisVault {
     IERC20 public immutable asset;
     ICollateralAdapter public immutable adapter;
     IArtemisHook public immutable hook;
-    address public immutable owner;
+    address public owner;
+    address public controller;
 
     uint64 public currentEpochId = 1;
     EpochState public state = EpochState.Enrolling;
@@ -53,6 +54,7 @@ contract ArtemisVault {
     event Redeemed(uint64 indexed epochId, address indexed account, uint256 amount);
     event NextEpochStarted(uint64 indexed epochId);
     event HookAcknowledgerSet(address acknowledger);
+    event PremiumPaid(address to, uint256 amount);
 
     error Unauthorized();
     error BadState(EpochState expected, EpochState actual);
@@ -69,6 +71,11 @@ contract ArtemisVault {
         _;
     }
 
+    modifier onlyOwnerOrController() {
+        if (msg.sender != owner && msg.sender != controller) revert Unauthorized();
+        _;
+    }
+
     modifier inState(EpochState expected) {
         if (state != expected) revert BadState(expected, state);
         _;
@@ -79,6 +86,14 @@ contract ArtemisVault {
         adapter = ICollateralAdapter(_adapter);
         hook = IArtemisHook(_hook);
         owner = _owner;
+    }
+
+    function setOwner(address value) external onlyOwner {
+        owner = value;
+    }
+
+    function setController(address value) external onlyOwner {
+        controller = value;
     }
 
     // --- enrollment -------------------------------------------------------
@@ -120,7 +135,7 @@ contract ArtemisVault {
         bytes32 termsHash,
         ManagedPosition calldata position,
         uint256 hedgeRatioBps
-    ) external onlyOwner inState(EpochState.Enrolling) {
+    ) external onlyOwnerOrController inState(EpochState.Enrolling) {
         if (pendingEnrollment == 0 || entryPriceWad == 0 || duration == 0) revert BadAllocation();
         if (lpAllocation + marginAllocation != pendingEnrollment) revert BadAllocation();
         if (hedgeRatioBps > 10_000) revert BadAllocation();
@@ -163,7 +178,7 @@ contract ArtemisVault {
 
     /// @notice Push margin to the adapter and arm the hook. Any revert leaves the
     /// epoch in `Activating` so `cancelActivation` can refund participants.
-    function executeActivation() external onlyOwner inState(EpochState.Activating) {
+    function executeActivation() external onlyOwnerOrController inState(EpochState.Activating) {
         hook.armEpoch(currentEpochId, stagedPosition, stagedHedgeRatioBps);
         if (stagedMargin != 0) {
             asset.forceApprove(address(adapter), stagedMargin);
@@ -195,15 +210,21 @@ contract ArtemisVault {
         _redeem(epochId);
     }
 
+    /// @notice Pay the enrollment premium from LP escrow at successful activation.
+    function payPremium(address to, uint256 amount) external onlyOwnerOrController {
+        if (amount != 0) asset.safeTransfer(to, amount);
+        emit PremiumPaid(to, amount);
+    }
+
     /// @notice Authorize the Omni callback dispatcher to acknowledge resolved hook signals.
-    function setHookAcknowledger(address acknowledger_) external onlyOwner {
+    function setHookAcknowledger(address acknowledger_) external onlyOwnerOrController {
         hook.setAcknowledger(acknowledger_);
         emit HookAcknowledgerSet(acknowledger_);
     }
 
     // --- close and settlement --------------------------------------------
 
-    function beginClose() external onlyOwner inState(EpochState.Active) {
+    function beginClose() external onlyOwnerOrController inState(EpochState.Active) {
         hook.disarm();
         state = EpochState.Closing;
         emit CloseStarted(currentEpochId);
@@ -211,7 +232,7 @@ contract ArtemisVault {
 
     /// @notice Record realized unwind proceeds plus any coverage payout. The vault
     /// must actually hold the declared amount on top of the next epoch's escrow.
-    function finalizeEpoch(uint256 totalProceeds) external onlyOwner inState(EpochState.Closing) {
+    function finalizeEpoch(uint256 totalProceeds) external onlyOwnerOrController inState(EpochState.Closing) {
         Epoch storage epoch = _epochs[currentEpochId];
         if (asset.balanceOf(address(this)) < totalProceeds + pendingEnrollment) revert Insolvent();
         epoch.distributable = totalProceeds;
@@ -238,7 +259,7 @@ contract ArtemisVault {
     }
 
     /// @notice Start the next batch once the prior epoch's liability is fully paid.
-    function startNextEpoch() external onlyOwner {
+    function startNextEpoch() external onlyOwnerOrController {
         if (state != EpochState.Settled && state != EpochState.Refunded) {
             revert BadState(EpochState.Settled, state);
         }

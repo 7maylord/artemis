@@ -12,6 +12,8 @@ for milestones and `../DEPENDENCIES.md` for pins and provenance.
 | `src/ArtemisHook.sol` | Signal-only v4 hook: range-aware ETH target, drift band, cooldown, unwind |
 | `src/UniPerpHedgeAdapter.sol` | Coll custody, short execution, requested/pending/confirmed exposure, reconciliation |
 | `src/UniPerpVenue.sol` | Real IHedgeVenue implementation for UniPerp (ERC-721 positions, router/margin mapping) |
+| `src/UnderwriterVault.sol` | ERC-4626 USDC vault, reserved maximums, frozen withdrawals, pending/earned premiums |
+| `src/EpochSettlement.sol` | Resumable close, HODL-relative shortfall, capped payout, one settlement observation |
 | `src/libraries/ExposureMath.sol` | Signed WAD LP exposure with token order and decimal handling |
 | `src/types/ArtemisTypes.sol` | Epoch, order and managed-position types |
 | `src/interfaces/` | Narrow venue, collateral, hook and price-view interfaces |
