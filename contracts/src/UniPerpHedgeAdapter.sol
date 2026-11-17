@@ -223,7 +223,7 @@ contract UniPerpHedgeAdapter {
     function emergencyCloseAll(uint256 maxPriceWad) external onlyOwner {
         uint256 count = _positionCount();
         for (uint256 i; i < count; ++i) {
-            uint64 id = venue.ownedPositionIdAt(address(this), 0);
+            uint256 id = venue.ownedPositionIdAt(address(this), 0);
             venue.closeShort(id, maxPriceWad);
         }
         int256 actual = aggregateVenueExposureWad();
@@ -236,7 +236,7 @@ contract UniPerpHedgeAdapter {
     function aggregateVenueSizeWad() public view returns (uint256 total) {
         uint256 count = _positionCount();
         for (uint256 i; i < count; ++i) {
-            uint64 id = venue.ownedPositionIdAt(address(this), i);
+            uint256 id = venue.ownedPositionIdAt(address(this), i);
             total += venue.positionSizeWad(id);
         }
     }
@@ -265,25 +265,64 @@ contract UniPerpHedgeAdapter {
         if (existing == 0) {
             venue.openShort(marketId, collateralDelta, sizeDeltaWad, minPriceWad);
         } else {
-            uint64 id = venue.ownedPositionIdAt(address(this), 0);
+            uint256 id = venue.ownedPositionIdAt(address(this), 0);
             venue.increaseShort(id, collateralDelta, sizeDeltaWad, minPriceWad);
         }
     }
 
     function _decreaseShort(uint256 sizeDeltaWad, uint256 maxPriceWad) internal {
-        uint256 remaining = sizeDeltaWad;
-        while (remaining > 0) {
-            uint256 count = _positionCount();
-            if (count == 0) break;
-            uint64 id = venue.ownedPositionIdAt(address(this), 0);
-            uint256 size = venue.positionSizeWad(id);
-            if (size <= remaining) {
-                venue.closeShort(id, maxPriceWad);
-                remaining -= size;
-            } else {
-                venue.decreaseShort(id, 0, remaining, maxPriceWad);
-                remaining = 0;
+        uint256 count = _positionCount();
+        if (count == 0) return;
+
+        uint256[] memory ids = new uint256[](count);
+        uint256[] memory sizes = new uint256[](count);
+        bool[] memory closeFull = new bool[](count);
+        uint256 total;
+        uint256 largest;
+        for (uint256 i; i < count; ++i) {
+            ids[i] = venue.ownedPositionIdAt(address(this), i);
+            sizes[i] = venue.positionSizeWad(ids[i]);
+            total += sizes[i];
+            if (sizes[i] > sizes[largest]) largest = i;
+        }
+        if (sizeDeltaWad >= total) {
+            for (uint256 i; i < count; ++i) {
+                closeFull[i] = true;
             }
+        } else {
+            uint256 partialIndex = type(uint256).max;
+            uint256 partialAmount;
+            if (sizeDeltaWad > total - sizes[largest]) {
+                // The largest position absorbs the remainder.
+                partialIndex = largest;
+                partialAmount = sizeDeltaWad - (total - sizes[largest]);
+                for (uint256 i; i < count; ++i) {
+                    if (i != partialIndex) closeFull[i] = true;
+                }
+            } else {
+                // Close whole smaller positions, partially reducing only the last.
+                uint256 remaining = sizeDeltaWad;
+                for (uint256 i; i < count; ++i) {
+                    if (i == largest) continue;
+                    if (remaining >= sizes[i]) {
+                        closeFull[i] = true;
+                        remaining -= sizes[i];
+                    } else {
+                        partialIndex = i;
+                        partialAmount = remaining;
+                        remaining = 0;
+                        break;
+                    }
+                }
+            }
+            if (partialIndex != type(uint256).max) {
+                // Partial reductions must happen before any full close: some
+                // venues release all margin on a close, leaving none to unlock.
+                venue.decreaseShort(ids[partialIndex], 0, partialAmount, maxPriceWad);
+            }
+        }
+        for (uint256 i; i < count; ++i) {
+            if (closeFull[i]) venue.closeShort(ids[i], maxPriceWad);
         }
     }
 
@@ -291,7 +330,7 @@ contract UniPerpHedgeAdapter {
         if (minMarginRatioWad == 0) return;
         uint256 count = _positionCount();
         for (uint256 i; i < count; ++i) {
-            uint64 id = venue.ownedPositionIdAt(address(this), i);
+            uint256 id = venue.ownedPositionIdAt(address(this), i);
             if (venue.marginRatioWad(id) < minMarginRatioWad) revert MarginTooLow();
         }
     }

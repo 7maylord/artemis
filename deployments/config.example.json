@@ -30,6 +30,7 @@
     }
   },
   "uniPerp": {
+    "_verifiedAddresses": "uniperp-unichain-sepolia.json (deployments.json set; README set is broken)",
     "venueAddress": null,
     "marketId": null,
     "collateralAsset": "usdc",

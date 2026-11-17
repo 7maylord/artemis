@@ -19,26 +19,26 @@ interface IHedgeVenue {
 
     function openShort(uint256 marketId, uint256 collateral, uint256 sizeWad, uint256 minPriceWad)
         external
-        returns (uint64 positionId);
+        returns (uint256 positionId);
 
-    function increaseShort(uint64 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 minPriceWad)
+    function increaseShort(uint256 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 minPriceWad)
         external;
 
-    function decreaseShort(uint64 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 maxPriceWad)
+    function decreaseShort(uint256 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 maxPriceWad)
         external;
 
-    function closeShort(uint64 positionId, uint256 maxPriceWad) external;
+    function closeShort(uint256 positionId, uint256 maxPriceWad) external;
 
-    function positionExists(uint64 positionId) external view returns (bool);
+    function positionExists(uint256 positionId) external view returns (bool);
 
-    function positionSizeWad(uint64 positionId) external view returns (uint256);
+    function positionSizeWad(uint256 positionId) external view returns (uint256);
 
-    function positionCollateral(uint64 positionId) external view returns (uint256);
+    function positionCollateral(uint256 positionId) external view returns (uint256);
 
     /// @notice Collateral / notional, WAD. `type(uint256).max` when size is zero.
-    function marginRatioWad(uint64 positionId) external view returns (uint256);
+    function marginRatioWad(uint256 positionId) external view returns (uint256);
 
     function ownedPositionCount(address account) external view returns (uint256);
 
-    function ownedPositionIdAt(address account, uint256 index) external view returns (uint64);
+    function ownedPositionIdAt(address account, uint256 index) external view returns (uint256);
 }

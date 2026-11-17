@@ -69,10 +69,13 @@ Upstream code is imported through remappings; no upstream file was copied into
   `RUN_UNIPERP_FORK_TEST=true UNICHAIN_SEPOLIA_RPC_URL=https://sepolia.unichain.org forge test --match-contract UniPerpFeasibilityForkTest -vv`;
   skipped by default so the normal suite needs no RPC).
   It opened a short, updated funding, increased exposure with a second position,
-  partially closed, and fully flattened with collateral returned. This is a fork
-  simulation, NOT live evidence. The adapter still needs these changes:
-  - Positions are ERC-721 `uint256` token IDs, not `uint64`; the adapter must
-    implement `IERC721Receiver` (a contract account receives the NFT).
+  partially closed, and fully flattened with collateral returned. The same
+  lifecycle later passed through **our** `UniPerpHedgeAdapter` and the new real
+  `UniPerpVenue` implementation (`contracts/src/UniPerpVenue.sol`), including
+  exact return of deposited collateral. This is a fork simulation, NOT live
+  evidence. The integration required these adaptations:
+  - Positions are ERC-721 `uint256` token IDs, not `uint64`; `UniPerpVenue`
+    implements `IERC721Receiver` and `IHedgeVenue` now uses `uint256` IDs.
   - `PerpsRouter.openPosition` takes USDC margin (6 decimals) + WAD leverage and
     derives `sizeBase`; it does not accept an absolute ETH size. Exact target
     sizing must be derived from `FundingOracle.getMarkPrice(poolId)`.
@@ -82,11 +85,19 @@ Upstream code is imported through remappings; no upstream file was copied into
     router's 100% close leaves the NFT size unchanged
     (`PositionFactory.updatePosition` returns false for `newSizeBase == 0`).
   - `PositionManager.closePosition` unlocks ALL of the account's locked margin,
-    so one adapter account must hold at most one epoch's positions.
+    so one venue account must hold at most one epoch's positions. Consequently
+    `UniPerpHedgeAdapter._decreaseShort` plans all reductions first and executes
+    any partial reduction before full closes.
+  - `getUserPositions` still contains burned token IDs after a close (UniPerp
+    removes them from the PositionManager's list, not the owner's). `UniPerpVenue`
+    filters by live position size when reporting owned positions and when
+    checking that it is safe to withdraw collateral.
   - `FundingOracle.getMarkPrice` reads the already-published Pyth price and
     `updateFunding(poolId)` is permissionless: no operator-only keeper or paid
     payload is required for the tested path.
-  - `IHedgeVenue` is Artemis-authored, not UniPerp code.
+  - `IHedgeVenue` and `UniPerpVenue` are Artemis-authored; no UniPerp source was
+    copied into `src/`. The venue address set is recorded in
+    `deployments/uniperp-unichain-sepolia.json`.
 
   **Address conflict resolved:** the README lists a different deployment
   (router `0x48f20d...`). Both address sets have code, but a fork short on the

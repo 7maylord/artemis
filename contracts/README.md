@@ -11,6 +11,7 @@ for milestones and `../DEPENDENCIES.md` for pins and provenance.
 | `src/ArtemisVault.sol` | Batch LP enrollment, epoch state machine, share accounting, pull redemption |
 | `src/ArtemisHook.sol` | Signal-only v4 hook: range-aware ETH target, drift band, cooldown, unwind |
 | `src/UniPerpHedgeAdapter.sol` | Coll custody, short execution, requested/pending/confirmed exposure, reconciliation |
+| `src/UniPerpVenue.sol` | Real IHedgeVenue implementation for UniPerp (ERC-721 positions, router/margin mapping) |
 | `src/libraries/ExposureMath.sol` | Signed WAD LP exposure with token order and decimal handling |
 | `src/types/ArtemisTypes.sol` | Epoch, order and managed-position types |
 | `src/interfaces/` | Narrow venue, collateral, hook and price-view interfaces |
@@ -35,8 +36,9 @@ reactive-lib-omni); see `../DEPENDENCIES.md`.
 
 ## Integration status
 
-The adapter is written against `IHedgeVenue`; it still needs to be pointed at the
-real UniPerp adapter with confirmed market identifiers and position semantics.
+The adapter now has a real `UniPerpVenue` implementation. The full short
+lifecycle has been verified on a **fork** of Unichain Sepolia; see
+`test/UniPerpFeasibility.fork.t.sol`. Fork verification is not live venue evidence.
 `ArtemisReactive`, `UnderwriterVault`, `EpochSettlement` and `PriceGuard` are not
 implemented yet - see the implementation plan. Do not present `MockHedgeVenue`
 tests as live hedge evidence.

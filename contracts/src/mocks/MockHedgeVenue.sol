@@ -19,7 +19,7 @@ contract MockHedgeVenue is IHedgeVenue {
 
     uint256 public priceWad = 2_000e18;
     uint256 public fillFractionBps = 10_000;
-    uint64 private nextPositionId = 1;
+    uint256 private nextPositionId = 1;
 
     struct Position {
         address owner;
@@ -30,24 +30,24 @@ contract MockHedgeVenue is IHedgeVenue {
         bool open;
     }
 
-    mapping(uint64 => Position) private positions;
-    uint64[] private allPositionIds;
+    mapping(uint256 => Position) private positions;
+    uint256[] private allPositionIds;
     mapping(address => uint256) private balances;
     mapping(address => uint256) private locked;
 
     event PriceSet(uint256 priceWad);
     event FillFractionSet(uint256 fillFractionBps);
     event ShortOpened(
-        uint64 indexed id,
+        uint256 indexed id,
         address indexed owner,
         uint256 marketId,
         uint256 collateral,
         uint256 sizeWad,
         uint256 priceWad
     );
-    event ShortIncreased(uint64 indexed id, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 priceWad);
-    event ShortDecreased(uint64 indexed id, uint256 collateralReleased, uint256 sizeDeltaWad, int256 realizedPnlWad);
-    event ShortClosed(uint64 indexed id, uint256 collateralReleased, int256 realizedPnlWad);
+    event ShortIncreased(uint256 indexed id, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 priceWad);
+    event ShortDecreased(uint256 indexed id, uint256 collateralReleased, uint256 sizeDeltaWad, int256 realizedPnlWad);
+    event ShortClosed(uint256 indexed id, uint256 collateralReleased, int256 realizedPnlWad);
 
     error ZeroSize();
     error BadPrice();
@@ -103,7 +103,7 @@ contract MockHedgeVenue is IHedgeVenue {
     function openShort(uint256 marketId, uint256 collateral, uint256 sizeWad, uint256 minPriceWad)
         external
         override
-        returns (uint64 positionId)
+        returns (uint256 positionId)
     {
         require(sizeWad > 0, ZeroSize());
         require(priceWad >= minPriceWad, BadPrice());
@@ -126,7 +126,7 @@ contract MockHedgeVenue is IHedgeVenue {
         emit ShortOpened(positionId, msg.sender, marketId, appliedCollateral, appliedSize, priceWad);
     }
 
-    function increaseShort(uint64 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 minPriceWad)
+    function increaseShort(uint256 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 minPriceWad)
         external
         override
     {
@@ -148,7 +148,7 @@ contract MockHedgeVenue is IHedgeVenue {
         emit ShortIncreased(positionId, appliedCollateral, appliedSize, priceWad);
     }
 
-    function decreaseShort(uint64 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 maxPriceWad)
+    function decreaseShort(uint256 positionId, uint256 collateralDelta, uint256 sizeDeltaWad, uint256 maxPriceWad)
         external
         override
     {
@@ -175,7 +175,7 @@ contract MockHedgeVenue is IHedgeVenue {
         emit ShortDecreased(positionId, release, appliedSize, pnl);
     }
 
-    function closeShort(uint64 positionId, uint256 maxPriceWad) external override {
+    function closeShort(uint256 positionId, uint256 maxPriceWad) external override {
         Position storage pos = positions[positionId];
         require(pos.open, UnknownPosition());
         require(pos.owner == msg.sender, NotOwner());
@@ -191,19 +191,19 @@ contract MockHedgeVenue is IHedgeVenue {
         emit ShortClosed(positionId, release, pnl);
     }
 
-    function positionExists(uint64 positionId) external view override returns (bool) {
+    function positionExists(uint256 positionId) external view override returns (bool) {
         return positions[positionId].open;
     }
 
-    function positionSizeWad(uint64 positionId) external view override returns (uint256) {
+    function positionSizeWad(uint256 positionId) external view override returns (uint256) {
         return positions[positionId].sizeWad;
     }
 
-    function positionCollateral(uint64 positionId) external view override returns (uint256) {
+    function positionCollateral(uint256 positionId) external view override returns (uint256) {
         return positions[positionId].collateral;
     }
 
-    function marginRatioWad(uint64 positionId) external view override returns (uint256) {
+    function marginRatioWad(uint256 positionId) external view override returns (uint256) {
         Position storage pos = positions[positionId];
         if (!pos.open || pos.sizeWad == 0) return type(uint256).max;
         uint256 notional = FullMath.mulDiv(pos.sizeWad, priceWad, 1e18);
@@ -216,17 +216,17 @@ contract MockHedgeVenue is IHedgeVenue {
         uint256 count;
         uint256 len = allPositionIds.length;
         for (uint256 i; i < len; ++i) {
-            uint64 id = allPositionIds[i];
+            uint256 id = allPositionIds[i];
             if (positions[id].open && positions[id].owner == account) ++count;
         }
         return count;
     }
 
-    function ownedPositionIdAt(address account, uint256 index) external view override returns (uint64) {
+    function ownedPositionIdAt(address account, uint256 index) external view override returns (uint256) {
         uint256 seen;
         uint256 len = allPositionIds.length;
         for (uint256 i; i < len; ++i) {
-            uint64 id = allPositionIds[i];
+            uint256 id = allPositionIds[i];
             if (positions[id].open && positions[id].owner == account) {
                 if (seen == index) return id;
                 ++seen;
