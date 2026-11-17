@@ -1,0 +1,75 @@
+{
+  "_comment": "Deployment configuration template. Copy to config.<network>.json and fill from official sources. Never commit private keys or privileged API keys.",
+  "originChainId": 1301,
+  "originNetwork": "unichain-sepolia",
+  "automationChainId": 5318007,
+  "automationNetwork": "reactive-lasna",
+  "assets": {
+    "usdc": {
+      "address": null,
+      "decimals": 6,
+      "symbol": "USDC",
+      "source": "TODO: official Unichain Sepolia token list"
+    },
+    "weth": {
+      "address": null,
+      "decimals": 18,
+      "symbol": "WETH",
+      "source": "TODO: official Unichain Sepolia token list"
+    }
+  },
+  "v4": {
+    "poolManager": null,
+    "stateView": null,
+    "poolKey": {
+      "fee": 3000,
+      "tickSpacing": 60,
+      "tickLower": -1000,
+      "tickUpper": 1000,
+      "note": "Ticks are implementation defaults pending scenario testing; tickSpacing must be valid for the fee tier."
+    }
+  },
+  "uniPerp": {
+    "venueAddress": null,
+    "marketId": null,
+    "collateralAsset": "usdc",
+    "sizeUnit": "WAD ETH",
+    "marketIdentifierSource": "TODO: exact market identifier and interface used by the real adapter",
+    "positionSemantics": "TODO: confirm open/increase/decrease/close semantics and position ID ownership",
+    "permissionedServices": "TODO: record any operator-only oracle/keeper and who operates it"
+  },
+  "oracle": {
+    "source": "TODO: public publisher / already-published on-chain price",
+    "maxStalenessSeconds": 60,
+    "maxDeviationBps": 100,
+    "browserFetchOnlyForUserActions": true
+  },
+  "reactive": {
+    "systemContract": null,
+    "callbackProxy": null,
+    "artemisReactive": null,
+    "subscriptionId": null,
+    "source": "TODO: resolve pinned current API addresses from official docs"
+  },
+  "strategy": {
+    "hedgeRatioBps": 6500,
+    "residualCoverageBps": 3500,
+    "maxPayoutBpsOfEntry": 500,
+    "enrollmentPremiumBps": 25,
+    "driftBandBps": 200,
+    "cooldownSeconds": 60,
+    "epochDurationSeconds": 86400,
+    "note": "Defaults from the implementation plan; all require scenario testing before demo freeze."
+  },
+  "_wiringNote": "ArtemisVault needs the adapter and hook addresses at construction, while the adapter needs the vault address. Resolve with predicted CREATE/CREATE2 addresses or a restricted one-time setup; do not deploy a mismatched graph.",
+  "deployments": {
+    "artemisVault": null,
+    "artemisHook": null,
+    "uniPerpHedgeAdapter": null,
+    "underwriterVault": null,
+    "epochSettlement": null,
+    "priceGuard": null,
+    "deploymentBlock": null,
+    "explorer": "TODO: explorer base URL for Unichain Sepolia"
+  }
+}
