@@ -1,3 +1,6 @@
+@uniperp/=lib/uniperp/src/
+@pythnetwork/pyth-sdk-solidity/=lib/uniperp/node_modules/@pythnetwork/pyth-sdk-solidity/
+@openzeppelin/uniswap-hooks/=lib/uniperp/lib/uniswap-hooks/
 @ensdomains/=lib/v4-hooks-public/lib/v4-core/node_modules/@ensdomains/
 @eth-optimism-bedrock/=lib/v4-hooks-public/lib/protocol-fees/lib/optimism/packages/contracts-bedrock/
 @nomad-xyz/=lib/v4-hooks-public/lib/slipstream/lib/ExcessivelySafeCall/
@@ -65,7 +68,7 @@ uniswapx/=lib/v4-hooks-public/lib/uniswapx/
 v2-core/=lib/v4-hooks-public/lib/v2-core/contracts/
 v3-core/=lib/v4-hooks-public/lib/v3-core/
 v3-periphery/=lib/v4-hooks-public/lib/v3-periphery/contracts/
-v4-core/=lib/v4-hooks-public/lib/v4-core/src/
+v4-core/=lib/v4-hooks-public/lib/v4-core/
 v4-hooks-public/=lib/v4-hooks-public/
 v4-periphery/=lib/v4-hooks-public/lib/v4-periphery/
 webauthn-sol/=lib/v4-hooks-public/lib/uniswapx/lib/calibur/lib/webauthn-sol/

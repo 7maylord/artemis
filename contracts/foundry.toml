@@ -18,6 +18,19 @@ runs = 512
 
 # Reactive Omni contracts use the current reactive-lib-omni and require 0.8.29.
 # Keep them in a separate source tree so v4-core stays pinned to 0.8.26.
+# UniPerp venue source uses via_ir=false upstream; keep its deploy script in a
+# separate profile so Artemis contracts can still use via_ir=true.
+[profile.uniperp]
+src = "src/uniperp"
+test = "test-uniperp"
+script = "script"
+out = "out-uniperp"
+solc = "0.8.26"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+
 [profile.reactive]
 src = "src-reactive"
 test = "test-reactive"
