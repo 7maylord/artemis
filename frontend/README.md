@@ -40,11 +40,15 @@ current state; it does not substitute placeholder data.
 - Contract views are authoritative. Reads are polled every 6s (10s for activity),
   survive tab backgrounding, refresh on reconnect, and keep the last good value
   with a visible error when RPC fails.
-- Wallet actions use the injected EIP-1193 provider. Wrong chain, rejection and
-  replacement are surfaced. Transaction hashes persist across reload and are
+- Wallet actions use Privy when `NEXT_PUBLIC_PRIVY_APP_ID` is set (email/wallet
+  login with an embedded wallet on Unichain Sepolia), and fall back to an
+  injected EIP-1193 provider when it is not. Wrong chain, rejection and
+  replacement are surfaced in both modes. Transaction hashes persist across reload and are
   reconciled with receipts in the background.
 - Oracle payloads are never fetched or signed by this UI for unattended work.
   Automation is external (Reactive + venue services).
+
+See `../docs/fork-demo.md` for live-testnet vs fork demo modes.
 
 ## Checks
 

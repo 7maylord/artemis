@@ -1,20 +1,15 @@
 "use client";
 
-import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
-import { useWallet } from "@/lib/hooks";
+import { InjectedWalletProvider } from "./InjectedWallet";
+import { PrivyWalletProvider } from "./PrivyWallet";
 
-type WalletValue = ReturnType<typeof useWallet>;
+export { useWalletContext } from "./wallet-context";
 
-const WalletContext = createContext<WalletValue | null>(null);
-
+/** Privy is used when configured; otherwise the injected wallet is a local fallback. */
 export function WalletProvider({ children }: { children: ReactNode }) {
-  const wallet = useWallet();
-  return <WalletContext.Provider value={wallet}>{children}</WalletContext.Provider>;
-}
-
-export function useWalletContext(): WalletValue {
-  const value = useContext(WalletContext);
-  if (!value) throw new Error("useWalletContext must be used inside WalletProvider");
-  return value;
+  if (process.env.NEXT_PUBLIC_PRIVY_APP_ID) {
+    return <PrivyWalletProvider>{children}</PrivyWalletProvider>;
+  }
+  return <InjectedWalletProvider>{children}</InjectedWalletProvider>;
 }
