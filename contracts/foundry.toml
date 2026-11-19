@@ -1,5 +1,6 @@
 [profile.default]
 src = "src"
+script = "script-artemis"
 out = "out"
 libs = ["lib"]
 solc = "0.8.26"

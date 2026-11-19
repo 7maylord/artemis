@@ -23,7 +23,7 @@ contract ArtemisHook is BaseHook {
     uint256 private constant BPS = 10_000;
 
     IExposureStateView public immutable stateView;
-    address public immutable controller;
+    address public controller;
     address public immutable owner;
 
     bool public active;
@@ -54,6 +54,7 @@ contract ArtemisHook is BaseHook {
     event Disarmed(uint64 indexed epochId);
     event RequestAcknowledged(uint64 indexed requestId);
     event AcknowledgerSet(address acknowledger);
+    event ControllerSet(address controller);
     event ParamsSet(uint256 hedgeRatioBps, uint256 driftBandBps, uint64 cooldownSeconds);
 
     error Unauthorized();
@@ -119,6 +120,13 @@ contract ArtemisHook is BaseHook {
         active = false;
         requestOutstanding = false;
         emit Disarmed(epochId);
+    }
+
+    /// @notice One-time controller wiring (the vault needs the mined hook address).
+    function setController(address _controller) external onlyOwner {
+        if (controller != owner) revert Unauthorized();
+        controller = _controller;
+        emit ControllerSet(_controller);
     }
 
     function setAcknowledger(address _acknowledger) external onlyController {
