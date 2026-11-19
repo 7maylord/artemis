@@ -14,6 +14,7 @@ upstream source is adopted.
 | v4-periphery | nested in v4-hooks-public | `07336f2144f522874e2c3c85e04d1d3f8d5fa471` | MIT | State view interfaces, `LiquidityAmounts` reference math |
 | OpenZeppelin Contracts | nested in v4-hooks-public | `45f032d1bcf1a88b7bc90154d7eef76c87bf9d45` | MIT | `IERC20`, `SafeERC20`, `IERC20Metadata` |
 | reactive-lib-omni | `Reactive-Network/reactive-lib-omni` | `3ade0dcf1d27e67e5783ef807e73a1b9e0c0cce8` (git submodule) | UNLICENSED (per upstream) | `AbstractReactive`, `AbstractCallback`, `ISystemContract`, `IReactive`, `IPayable` |
+| UniPerp | `uniiPERP/uniperp` | `4bfe71be558bfc7e206ebd971766554e344255a3` (git submodule) | MIT, Copyright (c) 2023 saucepoint | Venue contracts deployed by `script/DeployOwnUniPerp.s.sol` |
 
 ### Two compiler profiles (deliberate, not an accident)
 
@@ -50,6 +51,11 @@ These files are new work for this event, not copies of Lambda or v4-hooks code:
   pull-based redemption and nontransferable internal receipts.
 - `contracts/src/ArtemisHook.sol` — original signal-only hook (drift band,
   cooldown, outstanding-request latch, zero-target unwind).
+- `contracts/src/uniperp/OpenMockUSDC.sol` and `OpenMockVETH.sol` — thin
+  Artemis modifications of upstream mocks: permissionless `mint` for test
+  funding. Upstream MIT notice retained in each file.
+- `contracts/script/DeployOwnUniPerp.s.sol` — Artemis deployment + market setup
+  script using upstream venue logic with the open mints.
 - `contracts/src/UnderwriterVault.sol` and `contracts/src/EpochSettlement.sol` —
   original reserved-coverage and settlement code. ERC-4626 accounting comes from
   the pinned OpenZeppelin dependency; the policy/reservation/freeze and close
@@ -107,8 +113,18 @@ Upstream code is imported through remappings; no upstream file was copied into
   **Address conflict resolved:** the README lists a different deployment
   (router `0x48f20d...`). Both address sets have code, but a fork short on the
   README set reverts with `InsufficientFreeBalance`: its router locks margin
-  twice (once itself, once in PositionManager). Use the `deployments.json` /
-  `examples/contracts.ts` set recorded in `deployments/config.example.json`.
+  twice (once itself, once in PositionManager).
+
+  **Artemis-owned venue (current target):** deployed to Unichain Sepolia with
+  `contracts/script/DeployOwnUniPerp.s.sol` (first block `68269277`). Addresses,
+  hook salt/flags and verification are in
+  `deployments/uniperp-artemis-owned-unichain-sepolia.json`. The deploy script
+  follows upstream logic but substitutes two Artemis-modified tokens:
+  `OpenMockUSDC`/`OpenMockVETH` expose `mint(address,uint256)` with **no access
+  control**, so anyone can fund test accounts. One post-deploy transaction
+  authorizes `PositionFactory` on `MarginAccount` (upstream's script omits it).
+  This is a self-deployed testnet venue with mock assets — label it accordingly;
+  it is not the canonical UniPerp deployment.
 - **Reactive Omni**: `ArtemisReactive` and `ArtemisCallback` are implemented
   against the pinned current library and tested with labelled local doubles for
   the system contract and callback proxy. They are not deployed. Resolve the

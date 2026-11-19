@@ -37,16 +37,18 @@ contract UniPerpFeasibilityForkTest is Test {
         address veth;
     }
 
-    function _deployment() internal pure returns (Deployment memory) {
+    function _deployment() internal view returns (Deployment memory) {
         // deployments.json / examples/contracts.ts set (the README set is broken).
+        // Defaults are the upstream deployment; env overrides allow the
+        // Artemis-owned deployment to be verified with the same test.
         return Deployment({
-            router: 0x683d4203587827F5658E0D09A832dCe374343553,
-            positionManager: 0x5c5e20e9c600443040A770ce6A83840fdD1e4E22,
-            marginAccount: 0x7A191127944E3f5cC1C5D10B3991B03A82cAE791,
-            oracle: 0x8B262Ed4d0A11326f201D6ef41539825cb89B35a,
-            hook: 0xFe66Ae40cec317ec314cD6865fe23D79281e9Ac8,
-            usdc: 0x898d058e8f64D4e744b6B19f9967EdF1BAd9e111,
-            veth: 0x03AFC3714cFB3B49CC8fe1CE23De2B24751D5d97
+            router: vm.envOr("UNIPERP_ROUTER", address(0x683d4203587827F5658E0D09A832dCe374343553)),
+            positionManager: vm.envOr("UNIPERP_PM", address(0x5c5e20e9c600443040A770ce6A83840fdD1e4E22)),
+            marginAccount: vm.envOr("UNIPERP_MARGIN", address(0x7A191127944E3f5cC1C5D10B3991B03A82cAE791)),
+            oracle: vm.envOr("UNIPERP_ORACLE", address(0x8B262Ed4d0A11326f201D6ef41539825cb89B35a)),
+            hook: vm.envOr("UNIPERP_HOOK", address(0xFe66Ae40cec317ec314cD6865fe23D79281e9Ac8)),
+            usdc: vm.envOr("UNIPERP_USDC", address(0x898d058e8f64D4e744b6B19f9967EdF1BAd9e111)),
+            veth: vm.envOr("UNIPERP_VETH", address(0x03AFC3714cFB3B49CC8fe1CE23De2B24751D5d97))
         });
     }
 

@@ -1,0 +1,53 @@
+{
+  "_source": "Artemis-owned deployment via contracts/script/DeployOwnUniPerp.s.sol; upstream uniiPERP/uniperp @ 4bfe71b (MIT, Copyright (c) 2023 saucepoint)",
+  "_warning": "Self-deployed test venue on testnet with permissionless-mint mock assets. Label as such in any evidence. Not the canonical UniPerp deployment and not mainnet.",
+  "chainId": 1301,
+  "rpcUrl": "https://sepolia.unichain.org",
+  "explorer": "https://sepolia.uniscan.xyz",
+  "deployer": "0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d",
+  "firstDeploymentBlock": 68269277,
+  "firstDeploymentTx": "0x0a2314cad5f17ac080212d450e0a2f2862badf4bf920d99d03d2763d8165a369",
+  "tokens": {
+    "USDC": {
+      "address": "0xf8462DD6FE30589dAedbDb12BF7217Fdc9E3ab2A",
+      "decimals": 6,
+      "note": "OpenMockUSDC: mint(address,uint256) is permissionless, no access control. Test asset only."
+    },
+    "VETH": {
+      "address": "0xdcAd467D68c2FCc4726dd48570dBE1A87153B1DE",
+      "decimals": 18,
+      "note": "OpenMockVETH: mint(address,uint256) is permissionless, no access control. Test asset only."
+    }
+  },
+  "core": {
+    "MarginAccount": "0x2C7DeD967744fE02865a464EAA708e57b460af50",
+    "InsuranceFund": "0xe9b46475c21dE1CfF7C21f148A1ED453E9869860",
+    "FundingOracle": "0x0Ba755f3376aAc709b5DAeDF997019F69F5D2c9E",
+    "PositionFactory": "0x549452b6dA8dD9B4Ffed15aC135a52a15CA346bf",
+    "PositionNFT": "0xF5759f1eAEE300E1D7543103d52125560c7c0bB2",
+    "MarketManager": "0xEaB0359B87FE45d0a354d539535f0447e5B13a26",
+    "PositionManager": "0xB58B8A58bc1Eb4C7fa1A2F50E49d363fE6014d8e",
+    "PerpsHook": "0xDB240e39516A7Dc24C8eB78014cbd7B2c8f89aC8",
+    "PerpsRouter": "0xaAe00caB6cEE1FDD883E98dDc86F9B9fdf1483d9",
+    "LiquidationEngine": "0x859403119c50EDF51D9DBeA5e80eA3b3956d8604"
+  },
+  "market": {
+    "poolId": "0xe3c55e0cb8d14c08bf34b288ded631d8d6e31a5e9c36cc2c66b05976281c2bae",
+    "hookSalt": "0x0000000000000000000000000000000000000000000000000000000000006f48",
+    "hookFlags": 6856,
+    "markPriceWad": "2000000000000000000000",
+    "pythContract": "0x2880aB155794e7179c9eE2e38200202908C17B43",
+    "ethUsdFeedId": "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace",
+    "insuranceFundUsdc": "50000000000"
+  },
+  "postDeployFix": {
+    "reason": "PositionFactory calls MarginAccount.lockMargin directly and needs its own authorization; upstream deploy script only authorizes PositionManager.",
+    "call": "MarginAccount.addAuthorizedContract(PositionFactory)",
+    "verified": "authorized(PositionFactory) == true"
+  },
+  "verification": {
+    "forkTest": "RUN_UNIPERP_FORK_TEST=true with UNIPERP_* overrides: full open/increase/partial-close/flatten/collateral-return lifecycle passed against this live venue state",
+    "permissionlessMint": "eth_call mint from an arbitrary address succeeded",
+    "poolInitialized": "StateView.getSlot0(poolId) returns a non-zero sqrt price"
+  }
+}
