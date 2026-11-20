@@ -35,6 +35,7 @@ via_ir = false
 [profile.reactive]
 src = "src-reactive"
 test = "test-reactive"
+script = "script-reactive"
 out = "out-reactive"
 solc = "0.8.29"
 evm_version = "cancun"

@@ -25,7 +25,7 @@ contract UniPerpHedgeAdapter {
     IHedgeVenue public immutable venue;
     uint256 public immutable marketId;
     address public vault;
-    address public immutable controller;
+    address public controller;
     address public immutable owner;
     address public settlement;
 
@@ -54,6 +54,7 @@ contract UniPerpHedgeAdapter {
     event ExposureRequestExpired(uint64 indexed requestId, int256 confirmedExposureWad);
     event ExposureReconciled(int256 confirmedExposureWad);
     event MinMarginRatioSet(uint256 minMarginRatioWad);
+    event ControllerSet(address controller);
     event PausedSet(bool paused);
 
     error Unauthorized();
@@ -120,6 +121,14 @@ contract UniPerpHedgeAdapter {
 
     function setSettlement(address value) external onlyOwner {
         settlement = value;
+    }
+
+    /// @notice One-time controller wiring: the Omni callback contract is deployed
+    /// after this adapter, so its address cannot be an immutable constructor arg.
+    function setController(address value) external onlyOwner {
+        if (controller != owner) revert Unauthorized();
+        controller = value;
+        emit ControllerSet(value);
     }
 
     function setVault(address value) external onlyOwner {
