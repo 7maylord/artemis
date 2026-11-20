@@ -47,15 +47,31 @@ contract TriggerOmniSignalScript is Script {
             hooks: IHooks(hookAddr)
         });
 
+        bool reverse = vm.envOr("REVERSE_SWAP", false);
         vm.startBroadcast(pk);
-        IERC20(VETH).approve(POOL_SWAP, type(uint256).max);
-        IPoolSwap(POOL_SWAP)
-            .swap(
-                key,
-                IPoolSwap.Params({zeroForOne: true, amountSpecified: -50e15, sqrtPriceLimitX96: 4_295_128_740}),
-                IPoolSwap.TestSettings({takeClaims: false, settleUsingBurn: false}),
-                ""
-            );
+        if (reverse) {
+            IERC20(USDC).approve(POOL_SWAP, type(uint256).max);
+            IPoolSwap(POOL_SWAP)
+                .swap(
+                    key,
+                    IPoolSwap.Params({
+                        zeroForOne: false,
+                        amountSpecified: int256(vm.envOr("REVERSE_USDC", uint256(8_000e6))),
+                        sqrtPriceLimitX96: 1_461_446_703_485_210_103_287_273_052_039_753_663
+                    }),
+                    IPoolSwap.TestSettings({takeClaims: false, settleUsingBurn: false}),
+                    ""
+                );
+        } else {
+            IERC20(VETH).approve(POOL_SWAP, type(uint256).max);
+            IPoolSwap(POOL_SWAP)
+                .swap(
+                    key,
+                    IPoolSwap.Params({zeroForOne: true, amountSpecified: -1e15, sqrtPriceLimitX96: 4_295_128_740}),
+                    IPoolSwap.TestSettings({takeClaims: false, settleUsingBurn: false}),
+                    ""
+                );
+        }
         vm.stopBroadcast();
         console.log("Triggered swap for hook", hookAddr);
         console.log("Sender", me);
