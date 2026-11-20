@@ -1,10 +1,10 @@
 {
-  "_source": "contracts/script-reactive deployments + one-time wiring, final 2026-11-20",
+  "_source": "contracts/script-reactive final deployment + one-time wiring 2026-11-20",
   "origin": {
     "chain": "Unichain Sepolia",
     "chainId": 1301,
-    "hook": "0xf14b037A6a4BBfAA0e9642bF8e7Db91D44d30040",
-    "adapter": "0xFD225C367B203a9f87fEB56658C817E00055A663"
+    "hook": "0x92A90943bD4f19005454153BCDC808620c2D4040",
+    "adapter": "0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc"
   },
   "automation": {
     "chain": "Reactive Lasna",
@@ -12,7 +12,7 @@
     "rpc": "https://lasna-rpc.rnk.dev",
     "systemContract": "0x8888888888888888888888888888888888888888",
     "legacyCronContract": "0x0000000000000000000000000000000000fffFfF",
-    "artemisReactive": "0x0bde05dBFF1706586f5A499b4aa68a07E301BA0f",
+    "artemisReactive": "0x38977CF2979F5040b5Cc660812E1fAF802E15ADc",
     "reactiveFundingLReact": "5.0",
     "subscriptions": [
       "HedgeTargetSet from ArtemisHook",
@@ -24,21 +24,20 @@
   "destination": {
     "chain": "Unichain Sepolia",
     "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
-    "callbackProxySource": "https://dev.reactive.network/origins-and-destinations",
-    "artemisCallback": "0x5973bD334D3ccD36e7e8BFd26CC423B755F12a24",
+    "artemisCallback": "0x22847d2009eC639F821f59C6B4dc8F3171a77AF4",
     "callbackFundingEth": "0.01",
     "callbackGasLimit": 2500000,
     "gasEstimateExecuteHedge": 978308,
     "proxyExtraGas": 80000,
     "proxyMaxChargeGas": 50000,
-    "callbackSender": "0x0bde05dBFF1706586f5A499b4aa68a07E301BA0f"
+    "callbackSender": "0x38977CF2979F5040b5Cc660812E1fAF802E15ADc"
   },
   "verified": {
     "reactive.callbackRecipient": "ArtemisCallback",
     "callback._SERVICE_PROVIDER": "official callback proxy",
     "callback._CALLBACK_SENDER": "ArtemisReactive",
     "adapter.controller": "ArtemisCallback",
-    "hook.acknowledger": "ArtemisCallback"
-  },
-  "statusNote": "Subscriptions, funding and authentication are live; callback requests are relayed and delivered. Final confirmed-exposure verification is blocked by the armed pool's price having been driven to its minimum tick by demo swaps. A clean pool/epoch is needed."
+    "hook.acknowledger": "ArtemisCallback",
+    "endToEnd": "swap -> Lasna react -> callback -> confirmed venue exposure verified; see artemis-unichain-sepolia.json liveEvidence"
+  }
 }
