@@ -1,34 +1,25 @@
 {
-  "_source": "contracts/script-artemis/DeployArtemis.s.sol broadcast on 2026-11-20; this is the active deployment after an Omni-wiring redeploy",
-  "_superseded": "The first deployment at block 68280147 is abandoned: its adapter lacked setController and could not be wired to the Omni callback. Do not use its addresses.",
+  "_source": "contracts/script-artemis/DeployArtemis.s.sol, final broadcast 2026-11-20",
+  "_superseded": "Earlier deployments at blocks 68280147, 68287235 and the off-chain-salt attempt are abandoned. Use only the addresses below.",
   "chainId": 1301,
   "rpcUrl": "https://sepolia.unichain.org",
   "explorer": "https://sepolia.uniscan.xyz",
   "deployer": "0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d",
-  "deploymentBlock": 68287235,
-  "firstDeploymentTx": "0x11c88b8c8cf0c9ab8c6b17d6bd35c452a0be34d1cbeac2b9ae8674324ea308bc",
   "venue": "uniperp-artemis-owned-unichain-sepolia.json",
   "contracts": {
-    "UniPerpVenue": "0x9056fFd1F0631E2E7bEb38900847945Ee3de7420",
-    "UniPerpHedgeAdapter": "0x86259C19B81Dd90fd35f324D32358D3BEeaf6285",
-    "ArtemisHook": "0x7557cB314273C21D10861743B26648F284744040",
-    "ArtemisVault": "0xb2D2DD40a3f8f53bcdcccA784Fd75Bd63Ce33b79",
-    "UnderwriterVault": "0x0962AA34f2C1EBF438ba7F14C523b14A0e98Fe29",
-    "UniPerpPriceSource": "0xb0ED5D9A8847142Ab2012cD318a9a0F451F39c8a",
-    "EpochSettlement": "0x9383a0195F7c620d07A201328496D924bA34470e"
+    "UniPerpVenue": "0x0EAdb9c13941c31BbE86D27731067758d90EcA40",
+    "UniPerpHedgeAdapter": "0xFD225C367B203a9f87fEB56658C817E00055A663",
+    "ArtemisHook": "0xf14b037A6a4BBfAA0e9642bF8e7Db91D44d30040",
+    "ArtemisVault": "0x5c3e1934c1338fdf3d2dca8b4f203e884f743ce7",
+    "UnderwriterVault": "0x6e81fB579De100A4b4A4b68B4d5867eEd91833b4",
+    "UniPerpPriceSource": "0x28f572359b19102c64ad5ba6004a7f94e2adf2c9",
+    "EpochSettlement": "0xFe707B78Dd41D8FBF9B50DFEe5503819921cFd37"
   },
-  "wiringVerified": {
-    "venue.controller": "UniPerpHedgeAdapter",
-    "adapter.controller": "ArtemisCallback (Omni)",
-    "adapter.vault": "ArtemisVault",
-    "adapter.settlement": "EpochSettlement",
-    "hook.controller": "ArtemisVault",
-    "hook.acknowledger": "ArtemisCallback (Omni)",
-    "vault.controller": "EpochSettlement",
-    "underwriter.settlement": "EpochSettlement",
-    "vault.state": "Enrolling",
-    "adapter.paused": false,
-    "priceSource.latestPriceWad": "2000e18"
+  "armedPool": {
+    "poolId": "0x5b23217e3ed1ebd48cd0e99fbfa7f7d16bbca628b6275b91c563a1ec1e2a9b87",
+    "epoch": 1,
+    "state": "Active",
+    "note": "Repeated large demo swaps drove the pool price to its minimum tick; a fresh pool/epoch is required for a clean live demo."
   },
   "note": "Testnet deployment against the Artemis-owned UniPerp venue with permissionless-mint mock assets. Not mainnet."
 }

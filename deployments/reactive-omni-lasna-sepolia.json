@@ -1,10 +1,10 @@
 {
-  "_source": "contracts/script-reactive deployments + one-time wiring on 2026-11-20",
+  "_source": "contracts/script-reactive deployments + one-time wiring, final 2026-11-20",
   "origin": {
     "chain": "Unichain Sepolia",
     "chainId": 1301,
-    "hook": "0x7557cB314273C21D10861743B26648F284744040",
-    "adapter": "0x86259C19B81Dd90fd35f324D32358D3BEeaf6285"
+    "hook": "0xf14b037A6a4BBfAA0e9642bF8e7Db91D44d30040",
+    "adapter": "0xFD225C367B203a9f87fEB56658C817E00055A663"
   },
   "automation": {
     "chain": "Reactive Lasna",
@@ -12,9 +12,8 @@
     "rpc": "https://lasna-rpc.rnk.dev",
     "systemContract": "0x8888888888888888888888888888888888888888",
     "legacyCronContract": "0x0000000000000000000000000000000000fffFfF",
-    "artemisReactive": "0xd37670aCA0A61dF9123713d7B21B3Af9E15F7466",
-    "reactiveDeploymentBlock": 8775555,
-    "reactiveFundingLReact": "1.0",
+    "artemisReactive": "0x0bde05dBFF1706586f5A499b4aa68a07E301BA0f",
+    "reactiveFundingLReact": "5.0",
     "subscriptions": [
       "HedgeTargetSet from ArtemisHook",
       "ExposureConfirmed from UniPerpHedgeAdapter",
@@ -26,15 +25,13 @@
     "chain": "Unichain Sepolia",
     "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
     "callbackProxySource": "https://dev.reactive.network/origins-and-destinations",
-    "artemisCallback": "0x8c83e6edA160D5D283d614636c6aCB84fF3553A2",
-    "callbackDeploymentBlock": 68287395,
+    "artemisCallback": "0x5973bD334D3ccD36e7e8BFd26CC423B755F12a24",
     "callbackFundingEth": "0.01",
-    "callbackSender": "0xd37670aCA0A61dF9123713d7B21B3Af9E15F7466"
-  },
-  "wiringTxs": {
-    "setCallbackRecipient": "0x631adb10a354ebae441c4505244c364237c8c10777c71c856b049e7dfe6b03c7",
-    "adapterSetController": "0x09404198deff4a4ded4799323139a9608466bccb8e0edb9caf9aff10c47632a4",
-    "hookSetAcknowledger": "0x17f50abc6b740144150fa4882e31d6bb317bc403c57de2d1326bfb585e5f0c45"
+    "callbackGasLimit": 2500000,
+    "gasEstimateExecuteHedge": 978308,
+    "proxyExtraGas": 80000,
+    "proxyMaxChargeGas": 50000,
+    "callbackSender": "0x0bde05dBFF1706586f5A499b4aa68a07E301BA0f"
   },
   "verified": {
     "reactive.callbackRecipient": "ArtemisCallback",
@@ -43,5 +40,5 @@
     "adapter.controller": "ArtemisCallback",
     "hook.acknowledger": "ArtemisCallback"
   },
-  "statusNote": "Contracts, subscriptions, funding and authentication are live. The full swap -> react -> callback -> confirmed-exposure path has not yet been exercised end-to-end because no managed v4 pool/epoch has been armed."
+  "statusNote": "Subscriptions, funding and authentication are live; callback requests are relayed and delivered. Final confirmed-exposure verification is blocked by the armed pool's price having been driven to its minimum tick by demo swaps. A clean pool/epoch is needed."
 }
