@@ -13,7 +13,7 @@ contract ArtemisReactive is AbstractReactive {
     address private constant LEGACY_SYSTEM_ADDR = address(0x0000000000000000000000000000000000fffFfF);
     uint256 private constant CRON100_TOPIC_0 = 0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70;
     uint256 private constant MAX_OBSERVATION_AGE = 60;
-    uint64 private constant REQUEST_TTL = 120;
+    uint64 private constant REQUEST_TTL = 86_400; // destination delivery can take tens of minutes
     uint64 private constant CALLBACK_GAS_LIMIT = 1_000_000;
 
     uint256 private immutable _originChainId;

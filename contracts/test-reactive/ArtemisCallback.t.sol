@@ -192,7 +192,7 @@ contract ArtemisCallbackTest is Test {
         );
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, 2, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp - 61), 2
+            reactive, 1, 2, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp - 86_401), 2
         );
         assertEq(sink.nextId(), 1);
     }

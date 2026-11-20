@@ -10,7 +10,7 @@ import {IHedgeRequestSink, IEpochDeadline, IHookAck} from "./interfaces/IOmniDep
 /// from the configured callback proxy that carry the authorized reactive
 /// contract as the injected first argument, then drives the adapter and hook.
 contract ArtemisCallback is AbstractCallback {
-    uint256 public constant MAX_OBSERVATION_AGE = 60;
+    uint256 public constant MAX_OBSERVATION_AGE = 86_400; // allow cross-chain delivery latency
 
     IHedgeRequestSink public immutable sink;
     IEpochDeadline public immutable epochDeadline;

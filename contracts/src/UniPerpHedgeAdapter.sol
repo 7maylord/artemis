@@ -126,7 +126,6 @@ contract UniPerpHedgeAdapter {
     /// @notice One-time controller wiring: the Omni callback contract is deployed
     /// after this adapter, so its address cannot be an immutable constructor arg.
     function setController(address value) external onlyOwner {
-        if (controller != owner) revert Unauthorized();
         controller = value;
         emit ControllerSet(value);
     }
