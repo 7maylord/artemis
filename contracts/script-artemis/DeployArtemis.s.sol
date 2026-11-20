@@ -75,7 +75,7 @@ contract DeployArtemisScript is Script {
             tickSpacing: 60,
             hooks: IHooks(vm.envOr("UNIPERP_HOOK", address(0xDB240e39516A7Dc24C8eB78014cbd7B2c8f89aC8)))
         });
-        venue = new UniPerpVenue(usdc, router, pm, margin, oracle, deployer, deployer, key, 2e18);
+        venue = new UniPerpVenue(usdc, router, pm, margin, oracle, deployer, deployer, key, 1e18);
         adapter = new UniPerpHedgeAdapter(usdc, address(venue), uint256(poolId), deployer, deployer, deployer);
     }
 
