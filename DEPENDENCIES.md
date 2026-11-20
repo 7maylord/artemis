@@ -147,6 +147,14 @@ Artemis contracts were deployed to Unichain Sepolia on 2026-11-20 at block
 `68280147` against the Artemis-owned UniPerp venue. Addresses, wiring checks and
 the first transaction hash are in `deployments/artemis-unichain-sepolia.json`.
 This is a testnet deployment using mock, permissionless-mint assets — label
-evidence accordingly. No Reactive Omni deployment is included; the frontend's
-automation panels therefore report those dependencies as unknown rather than
-pretending they are live.
+evidence accordingly. The active deployment is at block `68287235`; the earlier
+block `68280147` deployment is abandoned because its adapter could not be wired
+to the Omni callback.
+
+Reactive Omni was subsequently deployed and wired: `ArtemisReactive` on Lasna
+(block `8775555`) subscribes to hook/adapter events and Cron100, and
+`ArtemisCallback` on Unichain Sepolia (block `68287395`) is authenticated by the
+official callback proxy for chain 1301. See
+`deployments/reactive-omni-lasna-sepolia.json`. Authentication and funding are
+live; the full swap → react → callback → confirmed-exposure chain has not yet
+been exercised end-to-end because no managed pool/epoch has been armed.
