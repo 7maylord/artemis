@@ -22,6 +22,8 @@ export const addresses = {
   settlement: address(process.env.NEXT_PUBLIC_SETTLEMENT_ADDRESS),
   adapter: address(process.env.NEXT_PUBLIC_ADAPTER_ADDRESS),
   hook: address(process.env.NEXT_PUBLIC_HOOK_ADDRESS),
+  reactive: address(process.env.NEXT_PUBLIC_ARTEMIS_REACTIVE),
+  callback: address(process.env.NEXT_PUBLIC_ARTEMIS_CALLBACK),
 };
 
 export const deploymentBlock = (() => {

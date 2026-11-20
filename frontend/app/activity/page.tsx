@@ -135,6 +135,13 @@ export default function ActivityPage() {
       <Panel title="Automation health" note="external dependencies">
         <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
           <li>Oracle freshness: unknown from the browser when no public payload is published; the UI never signs automation.</li>
+          <li>
+            Reactive contract (Lasna): <span className="font-mono">{addresses.reactive ?? "not configured"}</span>
+          </li>
+          <li>
+            Callback dispatcher (Unichain Sepolia):{" "}
+            <span className="font-mono">{addresses.callback ?? "not configured"}</span>
+          </li>
           <li>Lasna gas reserve and callback debt: not readable from this chain; check the Reactive explorer.</li>
           <li>Pending venue execution: shown as pending request IDs on the LP page until the venue confirms.</li>
           <li>A disconnected browser does not stop automation — no foreground process is part of the system.</li>
