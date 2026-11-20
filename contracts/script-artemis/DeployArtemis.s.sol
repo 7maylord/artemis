@@ -7,7 +7,6 @@ import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
-import {HookMiner} from "v4-hooks-public/src/utils/HookMiner.sol";
 
 import {ArtemisHook} from "../src/ArtemisHook.sol";
 import {ArtemisVault} from "../src/ArtemisVault.sol";
@@ -81,8 +80,12 @@ contract DeployArtemisScript is Script {
 
     function _deployHook() internal {
         bytes memory args = abi.encode(V4_POOL_MANAGER, V4_STATE_VIEW, deployer, deployer);
-        (address mined, bytes32 salt) =
-            HookMiner.find(CREATE2_DEPLOYER, uint160(Hooks.AFTER_SWAP_FLAG), type(ArtemisHook).creationCode, args);
+        // Salt/address mined off-chain via `cast create2` to avoid an EVM memory
+        // limit in the in-contract HookMiner search on large deploy scripts.
+        bytes32 salt = vm.envOr("HOOK_SALT", bytes32(0));
+        address mined = vm.envOr("HOOK_EXPECTED", address(0));
+        require(salt != bytes32(0) && mined != address(0), "provide HOOK_SALT and HOOK_EXPECTED");
+        require(uint160(mined) & Hooks.ALL_HOOK_MASK == uint160(Hooks.AFTER_SWAP_FLAG), "bad hook flags");
         bytes memory initCode = abi.encodePacked(type(ArtemisHook).creationCode, args);
         (bool ok, bytes memory ret) = CREATE2_DEPLOYER.call(abi.encodePacked(salt, initCode));
         require(ok, "CREATE2 hook deploy failed");
