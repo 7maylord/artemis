@@ -131,7 +131,7 @@ contract ArtemisReactiveTest is Test {
 
     function test_staleObservationIsIgnored() public {
         vm.prank(SYSTEM_ADDR);
-        reactive.react(_signalLog(1, SIGNAL_ID, uint64(block.timestamp - 61)));
+        reactive.react(_signalLog(1, SIGNAL_ID, uint64(block.timestamp - 86_401)));
         assertEq(system.count(), 0);
     }
 
