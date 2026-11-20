@@ -52,7 +52,7 @@ contract TriggerOmniSignalScript is Script {
         IPoolSwap(POOL_SWAP)
             .swap(
                 key,
-                IPoolSwap.Params({zeroForOne: true, amountSpecified: -1e15, sqrtPriceLimitX96: 4_295_128_740}),
+                IPoolSwap.Params({zeroForOne: true, amountSpecified: -50e15, sqrtPriceLimitX96: 4_295_128_740}),
                 IPoolSwap.TestSettings({takeClaims: false, settleUsingBurn: false}),
                 ""
             );
