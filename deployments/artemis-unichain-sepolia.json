@@ -1,0 +1,31 @@
+{
+  "_source": "contracts/script-artemis/DeployArtemis.s.sol broadcast on 2026-11-20",
+  "chainId": 1301,
+  "rpcUrl": "https://sepolia.unichain.org",
+  "explorer": "https://sepolia.uniscan.xyz",
+  "deployer": "0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d",
+  "deploymentBlock": 68280147,
+  "firstDeploymentTx": "0x6b77698d3dba36948231fd410dff2be295820e595b9d8c20022741e75b9b3379",
+  "venue": "uniperp-artemis-owned-unichain-sepolia.json",
+  "contracts": {
+    "UniPerpVenue": "0x022e063630D19fd876bbb6E4AD12f79D296166DB",
+    "UniPerpHedgeAdapter": "0xDA3f9682e436106aFEA52FA0b1FaB8158b4c45B0",
+    "ArtemisHook": "0x879542616551821bE4D008eF35b63D2A1f3F4040",
+    "ArtemisVault": "0x7644Ac414287115b19139835066b128f8df7F879",
+    "UnderwriterVault": "0x169094E9A33E014bd657526cFBd1c18050362F8D",
+    "UniPerpPriceSource": "0x5BaF3399020FAe91CcB724c913E800167a62664A",
+    "EpochSettlement": "0x3394DB186E01E123A0aa923152Fe5bf77A1B1cee"
+  },
+  "wiringVerified": {
+    "venue.controller": "UniPerpHedgeAdapter",
+    "adapter.vault": "ArtemisVault",
+    "adapter.settlement": "EpochSettlement",
+    "hook.controller": "ArtemisVault",
+    "vault.controller": "EpochSettlement",
+    "underwriter.settlement": "EpochSettlement",
+    "vault.state": "Enrolling",
+    "adapter.paused": false,
+    "priceSource.latestPriceWad": "2000e18"
+  },
+  "note": "Testnet deployment against the Artemis-owned UniPerp venue with permissionless-mint mock assets. Not mainnet."
+}

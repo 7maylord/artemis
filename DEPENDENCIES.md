@@ -140,3 +140,13 @@ are deterministic local doubles under `contracts/src/mocks/`. They exist to test
 adapter and vault logic where an external venue/automation dependency is not yet
 available. They are not UniPerp, Reactive or a real price feed, and must be
 excluded from any live-flow demonstration or performance claim.
+
+## Artemis testnet deployment
+
+Artemis contracts were deployed to Unichain Sepolia on 2026-11-20 at block
+`68280147` against the Artemis-owned UniPerp venue. Addresses, wiring checks and
+the first transaction hash are in `deployments/artemis-unichain-sepolia.json`.
+This is a testnet deployment using mock, permissionless-mint assets — label
+evidence accordingly. No Reactive Omni deployment is included; the frontend's
+automation panels therefore report those dependencies as unknown rather than
+pretending they are live.
