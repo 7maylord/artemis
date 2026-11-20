@@ -58,13 +58,13 @@ contract ActivateOmniDemoScript is Script {
     address private constant POOL_MODIFY = 0x5fa728C0A5cfd51BEe4B060773f50554c0C8A7AB;
     address private constant POOL_SWAP = 0x9140a78c1A137c7fF1c151EC8231272aF78a99A4;
 
-    address private constant USDC = 0xf8462DD6FE30589dAedbDb12BF7217Fdc9E3ab2A;
-    address private constant VETH = 0xdcAd467D68c2FCc4726dd48570dBE1A87153B1DE;
-    address private constant HOOK = 0x7557cB314273c21d10861743B26648f284744040;
-    address private constant VAULT = 0xb2D2DD40a3f8f53bcdcccA784Fd75Bd63Ce33b79;
-    address private constant ADAPTER = 0x86259C19B81Dd90fd35f324D32358D3BEeaf6285;
-    address private constant UNDERWRITER = 0x0962AA34f2C1EBF438ba7F14C523b14A0e98Fe29;
-    address private constant SETTLEMENT = 0x9383a0195F7c620d07A201328496D924bA34470e;
+    address internal usdcAddr;
+    address internal vethAddr;
+    address internal hookAddr; // 0x7557cB314273c21d10861743B26648f284744040;
+    address internal vaultAddr;
+    address internal adapterAddr;
+    address internal underwriterAddr;
+    address internal settlementAddr;
 
     address internal me;
     uint160 private constant START_SQRT_PRICE = 3_543_191_142_285_914_205_922_034;
@@ -76,11 +76,23 @@ contract ActivateOmniDemoScript is Script {
         require(block.chainid == 1301, "expected Unichain Sepolia");
         uint256 pk = vm.envUint("PRIVATE_KEY");
         me = vm.addr(pk);
+        usdcAddr = vm.envOr("UNIPERP_USDC", address(0xf8462DD6FE30589dAedbDb12BF7217Fdc9E3ab2A));
+        vethAddr = vm.envOr("UNIPERP_VETH", address(0xdcAd467D68c2FCc4726dd48570dBE1A87153B1DE));
+        hookAddr = vm.envOr("ARTEMIS_HOOK", address(0x7557cB314273c21d10861743B26648f284744040));
+        vaultAddr = vm.envOr("ARTEMIS_VAULT", address(0xb2D2DD40a3f8f53bcdcccA784Fd75Bd63Ce33b79));
+        adapterAddr = vm.envOr("ARTEMIS_ADAPTER", address(0x86259C19B81Dd90fd35f324D32358D3BEeaf6285));
+        underwriterAddr = vm.envOr("ARTEMIS_UNDERWRITER", address(0x0962AA34f2C1EBF438ba7F14C523b14A0e98Fe29));
+        settlementAddr = vm.envOr("ARTEMIS_SETTLEMENT", address(0x9383a0195F7c620d07A201328496D924bA34470e));
+
         require(me == 0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d, "use deployment key");
 
-        (address c0, address c1) = USDC < VETH ? (USDC, VETH) : (VETH, USDC);
+        (address c0, address c1) = usdcAddr < vethAddr ? (usdcAddr, vethAddr) : (vethAddr, usdcAddr);
         PoolKey memory key = PoolKey({
-            currency0: Currency.wrap(c0), currency1: Currency.wrap(c1), fee: 3000, tickSpacing: 60, hooks: IHooks(HOOK)
+            currency0: Currency.wrap(c0),
+            currency1: Currency.wrap(c1),
+            fee: 3000,
+            tickSpacing: 60,
+            hooks: IHooks(hookAddr)
         });
         PoolId poolId = key.toId();
 
@@ -92,15 +104,15 @@ contract ActivateOmniDemoScript is Script {
 
         console.log("PoolId", vm.toString(PoolId.unwrap(poolId)));
         console.log("Epoch", uint256(1));
-        console.log("Hook", HOOK);
+        console.log("Hook", hookAddr);
     }
 
     function _fundAndPool(PoolKey memory key) internal {
-        IERC20(USDC).approve(POOL_MODIFY, type(uint256).max);
-        IERC20(VETH).approve(POOL_MODIFY, type(uint256).max);
+        IERC20(usdcAddr).approve(POOL_MODIFY, type(uint256).max);
+        IERC20(vethAddr).approve(POOL_MODIFY, type(uint256).max);
         // Permissionless mints: no gates on these test tokens.
-        _mint(IERC20(USDC), 50_000e6, me);
-        _mint(IERC20(VETH), 10e18, me);
+        _mint(IERC20(usdcAddr), 50_000e6, me);
+        _mint(IERC20(vethAddr), 10e18, me);
 
         IPoolManagerLite(POOL_MANAGER).initialize(key, START_SQRT_PRICE);
         IPoolModifyLiquidity(POOL_MODIFY)
@@ -121,12 +133,12 @@ contract ActivateOmniDemoScript is Script {
 
     function _armEpoch(PoolId poolId) internal {
         bytes32 terms = keccak256("artemis-epoch-1");
-        IERC20(USDC).approve(VAULT, type(uint256).max);
-        IERC20(USDC).approve(UNDERWRITER, type(uint256).max);
+        IERC20(usdcAddr).approve(vaultAddr, type(uint256).max);
+        IERC20(usdcAddr).approve(underwriterAddr, type(uint256).max);
 
-        UnderwriterVault(UNDERWRITER).deposit(5_000e6, me);
-        ArtemisVault(VAULT).enroll(10_000e6);
-        EpochSettlement(SETTLEMENT).arm(1, 10_000e6, 2_000e18, 3_500, 500, 25e6, terms);
+        UnderwriterVault(underwriterAddr).deposit(5_000e6, me);
+        ArtemisVault(vaultAddr).enroll(10_000e6);
+        EpochSettlement(settlementAddr).arm(1, 10_000e6, 2_000e18, 3_500, 500, 25e6, terms);
 
         ManagedPosition memory position = ManagedPosition({
             poolId: PoolId.unwrap(poolId),
@@ -137,13 +149,13 @@ contract ActivateOmniDemoScript is Script {
             token0Decimals: 18,
             token1Decimals: 6
         });
-        ArtemisVault(VAULT).stageActivation(9_000e6, 1_000e6, 2_000e18, 3600, terms, position, 6_500);
-        ArtemisVault(VAULT).executeActivation();
-        EpochSettlement(SETTLEMENT).activate(1);
+        ArtemisVault(vaultAddr).stageActivation(9_000e6, 1_000e6, 2_000e18, 3600, terms, position, 6_500);
+        ArtemisVault(vaultAddr).executeActivation();
+        EpochSettlement(settlementAddr).activate(1);
     }
 
     function _swap(PoolKey memory key) internal {
-        IERC20(VETH).approve(POOL_SWAP, type(uint256).max);
+        IERC20(vethAddr).approve(POOL_SWAP, type(uint256).max);
         IPoolSwap(POOL_SWAP)
             .swap(
                 key,

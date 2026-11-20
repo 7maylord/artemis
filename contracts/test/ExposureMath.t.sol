@@ -80,6 +80,12 @@ contract ExposureMathTest is Test {
         assertEq(ExposureMath.priceWadFromSqrtPriceX96(sqrtP, false, 6, 18), 1e30);
     }
 
+    function test_priceWadAtRealistic2000Price() public pure {
+        // sqrt(2000e6 / 1e18) * 2^96, i.e. ~$2000 with 18dp ETH / 6dp quote.
+        uint160 sqrtP = 3_543_191_142_285_914_205_922_034;
+        assertApproxEqAbs(ExposureMath.priceWadFromSqrtPriceX96(sqrtP, true, 18, 6), 2_000e18, 10);
+    }
+
     function test_zeroLiquidityHasZeroExposure() public view {
         assertEq(ExposureMath.managedEthExposureWad(TickMath.getSqrtPriceAtTick(0), LOWER, UPPER, 0, true, 18, 6), 0);
     }

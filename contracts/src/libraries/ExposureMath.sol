@@ -105,9 +105,11 @@ library ExposureMath {
     ) internal pure returns (uint256) {
         require(token0Decimals <= 18 && token1Decimals <= 18, "bad decimals");
         if (token0IsEth) {
-            // rawPrice = token1_raw / token0_raw = sqrtP^2 / 2^192
-            uint256 rawPrice = FullMath.mulDiv(sqrtPriceX96, sqrtPriceX96, uint256(1) << 192);
-            return rawPrice * (10 ** (18 + token0Decimals - token1Decimals));
+            // Scale before the division: rawPrice (token1_raw/token0_raw) can be
+            // far below 1 for 18dp/6dp pairs, so dividing first would floor to 0.
+            uint256 scale = 10 ** (18 + token0Decimals - token1Decimals);
+            require(sqrtPriceX96 <= type(uint256).max / scale, "price overflow");
+            return FullMath.mulDiv(sqrtPriceX96, sqrtPriceX96 * scale, uint256(1) << 192);
         }
         // Inverse: quote is token0, ETH is token1. Split the division to avoid overflow.
         uint256 scale = 10 ** (18 + token1Decimals - token0Decimals);
