@@ -13,7 +13,7 @@ contract DeployArtemisReactiveScript is Script {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         address hook = vm.envOr("ARTEMIS_HOOK", address(0x879542616551821bE4D008eF35b63D2A1f3F4040));
         address adapter = vm.envOr("ARTEMIS_ADAPTER", address(0xDA3f9682e436106aFEA52FA0b1FaB8158b4c45B0));
-        uint256 funding = vm.envOr("REACTIVE_FUNDING_WEI", uint256(1 ether));
+        uint256 funding = vm.envOr("REACTIVE_FUNDING_WEI", uint256(5 ether));
 
         vm.startBroadcast(pk);
         ArtemisReactive reactive = new ArtemisReactive{value: funding}(1301, hook, adapter, 1301, 1);
