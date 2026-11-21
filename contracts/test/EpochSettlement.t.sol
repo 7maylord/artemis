@@ -249,4 +249,80 @@ contract EpochSettlementTest is Test {
         assertLe(s.payout, CAP);
         assertLe(s.payout, underwriter.getPolicy(1).claimsPaid + underwriter.getPolicy(1).reserved);
     }
+
+    function test_unfrozenAndInsolventUnderwriterViews() public {
+        assertGt(underwriter.maxDeposit(alice), 0);
+        assertGt(underwriter.maxMint(alice), 0);
+        assertEq(underwriter.maxRedeem(alice), 0);
+        assertEq(underwriter.maxWithdraw(alice), 0);
+
+        underwriter.markInsolvent(true);
+        assertTrue(underwriter.insolvent());
+        assertEq(underwriter.maxDeposit(alice), 0);
+        assertEq(underwriter.maxMint(alice), 0);
+        assertEq(underwriter.maxRedeem(alice), 0);
+        assertEq(underwriter.maxWithdraw(alice), 0);
+        underwriter.markInsolvent(false);
+    }
+
+    function test_vaultAdminViewsAndSetters() public {
+        vm.prank(alice);
+        lpVault.enroll(1_000e6);
+        assertEq(lpVault.enrolledCount(), 1);
+        assertEq(lpVault.epochCloseDue(), false);
+        lpVault.setOwner(address(this));
+        lpVault.setController(address(this));
+        lpVault.setHookAcknowledger(address(0xBEEF));
+        assertEq(adapter.freeCollateral(), 0);
+        assertEq(adapter.getOrder(999).requestId, 0);
+    }
+
+    function test_reconcileExpiredAndStartNextEpoch() public {
+        adapter.setMinMarginRatioWad(0);
+        _enrollUnderwriters();
+        _enrollLps();
+        _activate();
+
+        vm.prank(controller);
+        uint64 id = adapter.requestExposure(1, -1e18, 0, ENTRY_PRICE, 100, uint64(block.timestamp + 10));
+        assertEq(adapter.pendingRequestId(), id);
+        settlement.beginClose(1);
+        vm.expectRevert(EpochSettlement.RequestNotExpired.selector);
+        settlement.reconcilePending();
+        vm.warp(block.timestamp + 11);
+        settlement.reconcilePending();
+        assertEq(uint256(settlement.getSettlement(1).step), uint256(EpochSettlement.Step.Reconciled));
+
+        settlement.unwind();
+        settlement.confirmUnwind();
+        settlement.recordValue(1_002e6);
+        settlement.finalize();
+        vm.prank(alice);
+        lpVault.redeem(1);
+        vm.prank(bob);
+        lpVault.redeem(1);
+        settlement.startNextEpoch();
+        assertEq(lpVault.currentEpochId(), 2);
+    }
+
+    function test_emergencyCloseFlattensVenue() public {
+        adapter.setMinMarginRatioWad(0);
+        _enrollUnderwriters();
+        _enrollLps();
+        _activate();
+        vm.prank(controller);
+        adapter.requestExposure(1, -1e18, 0, ENTRY_PRICE, 100, uint64(block.timestamp + 300));
+        assertLt(adapter.aggregateVenueExposureWad(), 0);
+        settlement.emergencyClose(type(uint256).max);
+        assertEq(adapter.aggregateVenueExposureWad(), 0);
+    }
+
+    function test_cancelActivationRefundPath() public {
+        _enrollUnderwriters();
+        _enrollLps();
+        settlement.arm(1, ENTRY_CAPITAL, ENTRY_PRICE, 3_500, 500, PREMIUM, keccak256("terms"));
+        settlement.cancelActivation(1);
+        assertEq(underwriter.getPolicy(1).cancelled, true);
+        assertEq(underwriter.getPolicy(1).reserved, 0);
+    }
 }

@@ -263,4 +263,36 @@ contract ArtemisHookTest is Test {
         vm.expectRevert(ArtemisHook.BadParams.selector);
         hook.setParams(6_500, 200, 2_000, 1 days + 1);
     }
+
+    function test_setAcknowledgerAndAcknowledge() public {
+        vm.prank(controller);
+        hook.setAcknowledger(address(this));
+        assertEq(hook.acknowledger(), address(this));
+
+        vm.expectRevert(ArtemisHook.NoRequestOutstanding.selector);
+        hook.acknowledge(1);
+
+        _arm();
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertTrue(hook.requestOutstanding());
+        hook.acknowledge(1);
+        assertFalse(hook.requestOutstanding());
+
+        vm.prank(controller);
+        vm.expectRevert(ArtemisHook.Unauthorized.selector);
+        hook.setController(address(0xBAD));
+    }
+
+    function test_setControllerOnceFromOwner() public {
+        address owner = address(this);
+        bytes memory args = abi.encode(address(0), address(stateView), owner, owner);
+        (, bytes32 salt) =
+            HookMiner.find(address(this), uint160(Hooks.AFTER_SWAP_FLAG), type(ArtemisHookHarness).creationCode, args);
+        ArtemisHookHarness fresh = new ArtemisHookHarness{salt: salt}(IPoolManager(address(0)), stateView, owner, owner);
+        assertEq(fresh.controller(), owner);
+        fresh.setController(address(0xBEEF));
+        assertEq(fresh.controller(), address(0xBEEF));
+        vm.expectRevert(ArtemisHook.Unauthorized.selector);
+        fresh.setController(address(0xCAFE));
+    }
 }

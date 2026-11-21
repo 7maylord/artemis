@@ -226,9 +226,13 @@ contract EpochSettlement is Ownable {
         adapter.emergencyCloseAll(maxPriceWad);
     }
 
-    function startNextEpoch() external onlyOwner inStep(Step.Finalized) {
+    function startNextEpoch() external onlyOwner {
+        // `finalize` advances currentEpoch, so this checks the just-settled
+        // epoch rather than the inStep modifier's currentEpoch + 1.
+        if (_settlements[currentEpoch].step != Step.Finalized) {
+            revert BadState(Step.Finalized, _settlements[currentEpoch].step);
+        }
         adapter.setPaused(false);
-        adapter.setSettlement(address(this));
         lpVault.startNextEpoch();
         emit NextEpochStarted(lpVault.currentEpochId());
     }

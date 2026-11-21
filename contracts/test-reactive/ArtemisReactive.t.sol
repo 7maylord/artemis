@@ -165,4 +165,124 @@ contract ArtemisReactiveTest is Test {
         _deliver(0);
         assertEq(sink.reconciles(), 1, "scheduled check reconciled venue exposure");
     }
+
+    function test_ownerConfigurationAndDebt() public {
+        reactive.setCurrentEpoch(2);
+        assertEq(reactive.currentEpoch(), 2);
+        reactive.setCronEnabled(false);
+        assertFalse(reactive.cronEnabled());
+        reactive.setCronEnabled(true);
+        assertTrue(reactive.cronEnabled());
+        reactive.coverDebt();
+        vm.prank(address(0xBAD));
+        vm.expectRevert(ArtemisReactive.Unauthorized.selector);
+        reactive.setCurrentEpoch(3);
+    }
+
+    function test_noRecipientAndBadShapeAreSkipped() public {
+        reactive.setCallbackRecipient(address(0));
+        IReactive.LogRecord memory sig = _signalLog(1, 9, uint64(block.timestamp));
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(sig);
+        reactive.setCallbackRecipient(0x8c83e6eda160d5d283D614636c6AcB84ff3553A2);
+
+        IReactive.LogRecord memory badShape = _signalLog(1, 10, uint64(block.timestamp));
+        badShape.opCode = 2;
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(badShape);
+        assertEq(_callbackCount(), 0);
+    }
+
+    function test_duplicateSettlementAndBadShapeAreSkipped() public {
+        IReactive.LogRecord memory settled = _log(
+            1301,
+            address(sink),
+            uint256(keccak256("ExposureConfirmed(uint64,int256)")),
+            7,
+            0,
+            2,
+            abi.encode(int256(-1e18))
+        );
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(settled);
+        uint256 afterFirst = _callbackCount();
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(settled);
+        assertEq(_callbackCount(), afterFirst, "duplicate settlement skipped");
+
+        IReactive.LogRecord memory bad = settled;
+        bad.opCode = 1;
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(bad);
+
+        reactive.setCallbackRecipient(address(0));
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(
+            _log(
+                1301,
+                address(sink),
+                uint256(keccak256("ExposureRequestExpired(uint64,int256)")),
+                8,
+                0,
+                2,
+                abi.encode(int256(0))
+            )
+        );
+    }
+
+    function test_cronDisabledSkips() public {
+        reactive.setCronEnabled(false);
+        IReactive.LogRecord memory cron = _log(
+            block.chainid,
+            address(uint160(0x0000000000000000000000000000000000fffFfF)),
+            0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70,
+            0,
+            0,
+            1,
+            abi.encode(uint256(block.number))
+        );
+        uint256 before = _callbackCount();
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(cron);
+        assertEq(_callbackCount(), before);
+    }
+
+    function _callbackCount() internal view returns (uint256) {
+        return system.count();
+    }
+
+    function test_unmatchedAndExpiredSettlementAreHandled() public {
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(_log(1301, address(0xBEEF), 0x1234, 0, 0, 1, ""));
+
+        IReactive.LogRecord memory expired = _log(
+            1301,
+            address(sink),
+            uint256(keccak256("ExposureRequestExpired(uint64,int256)")),
+            77,
+            0,
+            2,
+            abi.encode(int256(0))
+        );
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(expired);
+        assertEq(system.count(), 1);
+    }
+
+    function test_cronWithNoRecipientIsSkipped() public {
+        reactive.setCallbackRecipient(address(0));
+        IReactive.LogRecord memory cron = _log(
+            block.chainid,
+            address(uint160(0x0000000000000000000000000000000000fffFfF)),
+            0xb49937fb8970e19fd46d48f7e3fb00d659deac0347f79cd7cb542f0fc1503c70,
+            0,
+            0,
+            1,
+            abi.encode(uint256(block.number))
+        );
+        uint256 before = system.count();
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(cron);
+        assertEq(system.count(), before);
+    }
 }

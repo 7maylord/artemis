@@ -112,8 +112,8 @@ library ExposureMath {
             return FullMath.mulDiv(sqrtPriceX96, sqrtPriceX96 * scale, uint256(1) << 192);
         }
         // Inverse: quote is token0, ETH is token1. Split the division to avoid overflow.
-        uint256 scale = 10 ** (18 + token1Decimals - token0Decimals);
-        uint256 intermediate = FullMath.mulDiv(scale, uint256(1) << 96, sqrtPriceX96);
+        uint256 inverseScale = 10 ** (18 + token1Decimals - token0Decimals);
+        uint256 intermediate = FullMath.mulDiv(inverseScale, uint256(1) << 96, sqrtPriceX96);
         return FullMath.mulDiv(intermediate, uint256(1) << 96, sqrtPriceX96);
     }
 
