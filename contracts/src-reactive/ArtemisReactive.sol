@@ -21,6 +21,9 @@ contract ArtemisReactive is AbstractReactive {
     address private immutable _adapter;
     uint256 private immutable _destinationChainId;
     uint256 private immutable _hedgeTargetTopic;
+    // The deployed hook still emits the pre-critical-drift 7-field signature.
+    uint256 private constant LEGACY_HEDGE_TOPIC =
+        uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)"));
     uint256 private immutable _confirmedTopic;
     uint256 private immutable _expiredTopic;
     address public immutable owner;
@@ -72,6 +75,7 @@ contract ArtemisReactive is AbstractReactive {
         _expiredTopic = uint256(keccak256("ExposureRequestExpired(uint64,int256)"));
 
         SYSTEM.subscribe(originChainId_, hook_, _hedgeTargetTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(originChainId_, hook_, LEGACY_HEDGE_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(originChainId_, adapter_, _confirmedTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(originChainId_, adapter_, _expiredTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         _subscribeCron();
@@ -134,6 +138,10 @@ contract ArtemisReactive is AbstractReactive {
             _onSignal(log_);
             return;
         }
+        if (log_.contractAddress == _hook && log_.topic0 == LEGACY_HEDGE_TOPIC) {
+            _onLegacySignal(log_);
+            return;
+        }
         if (log_.contractAddress == _adapter && (log_.topic0 == _confirmedTopic || log_.topic0 == _expiredTopic)) {
             _onSettlement(log_);
             return;
@@ -166,21 +174,85 @@ contract ArtemisReactive is AbstractReactive {
         _seenLog[key] = true;
         _seenSignal[signalId] = true;
 
-        (int256 targetWad,, uint256 priceWad,, uint64 observationTime, bool criticalDrift, uint256 unhedgedAtSignal) =
-            abi.decode(log_.data, (int256, uint256, uint256, uint160, uint64, bool, uint256));
+        (
+            int256 targetWad,
+            uint256 signalExposureWad,
+            uint256 priceWad,,
+            uint64 observationTime,
+            bool criticalDrift,
+            uint256 unhedgedAtSignal
+        ) = abi.decode(log_.data, (int256, uint256, uint256, uint160, uint64, bool, uint256));
         if (priceWad == 0 || block.timestamp > observationTime + MAX_OBSERVATION_AGE) {
             emit Skipped("stale observation");
             return;
         }
+        _relaySignal(
+            epochId, signalId, targetWad, signalExposureWad, priceWad, observationTime, criticalDrift, unhedgedAtSignal
+        );
+    }
 
+    /// @notice Accept the deployed hook's older 7-field event. Critical drift is
+    /// unknown there; unhedged exposure is derived from the same signal fields.
+    function _onLegacySignal(LogRecord calldata log_) internal {
+        if (_callbackRecipient == address(0)) {
+            emit Skipped("no recipient");
+            return;
+        }
+        if (log_.opCode != 3) {
+            emit Skipped("bad signal shape");
+            return;
+        }
+        uint64 epochId = uint64(log_.topic1);
+        uint64 signalId = uint64(log_.topic2);
+        if (epochId != _currentEpoch) {
+            emit Skipped("wrong epoch");
+            return;
+        }
+        bytes32 key = _logKey(log_);
+        if (_seenLog[key] || _seenSignal[signalId]) {
+            emit Skipped("duplicate signal");
+            return;
+        }
+        _seenLog[key] = true;
+        _seenSignal[signalId] = true;
+        (int256 targetWad, uint256 exposureWad, uint256 priceWad,, uint64 observationTime) =
+            abi.decode(log_.data, (int256, uint256, uint256, uint160, uint64));
+        if (priceWad == 0 || block.timestamp > observationTime + MAX_OBSERVATION_AGE) {
+            emit Skipped("stale observation");
+            return;
+        }
+        int256 residual = int256(exposureWad) + targetWad;
+        _relaySignal(
+            epochId,
+            signalId,
+            targetWad,
+            exposureWad,
+            priceWad,
+            observationTime,
+            false,
+            residual < 0 ? 0 : uint256(residual)
+        );
+    }
+
+    function _relaySignal(
+        uint64 epochId,
+        uint64 signalId,
+        int256 targetWad,
+        uint256 signalExposureWad,
+        uint256 priceWad,
+        uint64 observationTime,
+        bool criticalDrift,
+        uint256 unhedgedAtSignal
+    ) internal {
         uint64 dispatchId = _nextDispatchId++;
         uint64 expiry = uint64(block.timestamp) + REQUEST_TTL;
         bytes memory payload = abi.encodeWithSignature(
-            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint64,uint64,uint64,bool,uint256)",
+            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint256,uint64,uint64,uint64,bool,uint256)",
             address(0),
             epochId,
             signalId,
             targetWad,
+            signalExposureWad,
             priceWad,
             uint256(0), // collateralDelta: configured by the vault/operator at activation
             expiry,

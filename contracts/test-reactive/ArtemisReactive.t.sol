@@ -285,4 +285,43 @@ contract ArtemisReactiveTest is Test {
         reactive.react(cron);
         assertEq(system.count(), before);
     }
+
+    function test_legacySignalSignatureIsRelayed() public {
+        uint256 legacyTopic = uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)"));
+        IReactive.LogRecord memory legacy = _log(
+            ORIGIN_CHAIN,
+            HOOK_ADDR,
+            legacyTopic,
+            1,
+            99,
+            3,
+            abi.encode(int256(-1e18), uint256(2e18), uint256(2000e18), uint160(0), uint64(block.timestamp))
+        );
+        uint256 before = system.count();
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(legacy);
+        assertEq(system.count(), before + 1, "legacy hook event must relay");
+    }
+
+    function test_legacySignalGuards() public {
+        uint256 legacyTopic = uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)"));
+        IReactive.LogRecord memory bad = _log(
+            ORIGIN_CHAIN,
+            HOOK_ADDR,
+            legacyTopic,
+            1,
+            100,
+            2,
+            abi.encode(int256(-1e18), uint256(2e18), uint256(2000e18), uint160(0), uint64(block.timestamp))
+        );
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(bad);
+
+        IReactive.LogRecord memory wrongEpoch = bad;
+        wrongEpoch.topic1 = 2;
+        wrongEpoch.opCode = 3;
+        vm.prank(SYSTEM_ADDR);
+        reactive.react(wrongEpoch);
+        assertEq(system.count(), 0);
+    }
 }
