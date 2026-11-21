@@ -190,8 +190,9 @@ DEPENDENCIES.md       Pinned revisions, licenses and provenance
 ./scripts/verify.sh
 ```
 
-This builds and tests both Solidity profiles, checks formatting, and runs the
-frontend typecheck, lint and static build. The UniPerp fork test is opt-in
+This builds and tests both Solidity profiles (including the invariant suites),
+checks formatting, and runs the frontend typecheck, lint, static build and
+browser wallet-flow tests. The UniPerp fork test is opt-in
 because it needs an RPC endpoint:
 
 ```bash
@@ -199,6 +200,18 @@ RUN_UNIPERP_FORK_TEST=true \
 UNICHAIN_SEPOLIA_RPC_URL=https://sepolia.unichain.org \
 ./scripts/verify.sh
 ```
+
+Source verification and ABIs:
+
+```bash
+./scripts/export-abis.sh
+./scripts/verify-sources.sh all
+./scripts/verify-sources.sh lasna
+```
+
+`export-abis.sh` writes current ABIs and an address manifest to
+`deployments/abis/`. `verify-sources.sh` submits Artemis sources to Sourcify
+where supported; it does not verify upstream venue code.
 
 Frontend setup:
 
@@ -216,8 +229,11 @@ data.
 
 ## Evidence
 
-`deployments/artemis-unichain-sepolia.json` records the live addresses and the
-linked transaction hashes for a complete swap → react → callback → confirmed
+`deployments/evidence.md` records a verified hedge attempt with its linked
+transaction hashes, gas and cross-chain timing caveats; `scripts/collect-attempt.sh`
+assembles the same fields for new attempts. `deployments/abis/` contains current
+ABIs. `deployments/artemis-unichain-sepolia.json` records the live addresses and
+the linked transaction hashes for a complete swap → react → callback → confirmed
 venue exposure run. `deployments/reactive-omni-lasna-sepolia.json` records the
 reactive/callback configuration and funding. Broadcast logs are committed under
 `contracts/broadcast/`.

@@ -1,0 +1,26 @@
+{
+  "abis": [
+    "ArtemisVault",
+    "ArtemisHook",
+    "UniPerpHedgeAdapter",
+    "UniPerpVenue",
+    "UnderwriterVault",
+    "EpochSettlement",
+    "UniPerpPriceSource",
+    "ArtemisReactive",
+    "ArtemisCallback"
+  ],
+  "liveContracts": {
+    "UniPerpVenue": "0xcdec0ee8453de24ed927297bb25b577c82e37d45",
+    "UniPerpHedgeAdapter": "0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc",
+    "ArtemisHook": "0x92A90943bD4f19005454153BCDC808620c2D4040",
+    "ArtemisVault": "0x30c693bc41b07c50965821089958938e93f34958",
+    "UnderwriterVault": "0x43E300Ee9F73aE6fAA821c6f36Dc96b5BDcECCe8",
+    "UniPerpPriceSource": "0x71d366b7218d69043775c212df716927a8e37680",
+    "EpochSettlement": "0x8F668D1fDd38694880da36B0A7924352a107b8b9"
+  },
+  "reactive": {
+    "reactive": "0x38977CF2979F5040b5Cc660812E1fAF802E15ADc",
+    "callback": "0x22847d2009eC639F821f59C6B4dc8F3171a77AF4"
+  }
+}
