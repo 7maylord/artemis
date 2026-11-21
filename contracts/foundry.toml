@@ -17,6 +17,11 @@ gas_limit = "300000000"
 [profile.default.fuzz]
 runs = 512
 
+[profile.default.invariant]
+runs = 128
+depth = 40
+fail_on_revert = false
+
 # Reactive Omni contracts use the current reactive-lib-omni and require 0.8.29.
 # Keep them in a separate source tree so v4-core stays pinned to 0.8.26.
 # UniPerp venue source uses via_ir=false upstream; keep its deploy script in a
