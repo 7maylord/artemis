@@ -45,7 +45,8 @@ contract ArtemisReactiveTest is Test {
         );
         reactive.setCallbackRecipient(address(callback));
 
-        hedgeTopic = uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64,bool,uint256)"));
+        hedgeTopic =
+            uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64,bool,uint256)"));
         confirmedTopic = uint256(keccak256("ExposureConfirmed(uint64,int256)"));
     }
 
