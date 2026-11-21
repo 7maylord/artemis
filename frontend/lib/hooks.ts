@@ -102,7 +102,8 @@ export function useWallet() {
   const [account, setAccount] = useState<Address | null>(null);
   const [chainId, setChainId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<PendingTx[]>(() => readPending());
+  const [pending, setPending] = useState<PendingTx[]>([]);
+  const [available, setAvailable] = useState(false);
 
   const sync = useCallback(async () => {
     const p = provider();
@@ -130,7 +131,16 @@ export function useWallet() {
     };
   }, [sync]);
 
-  // Recover pending transactions after a browser reload.
+  // Recover pending transactions after a browser reload. Deferred so the
+  // server-rendered HTML and first client render agree (no hydration mismatch).
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setPending(readPending());
+      setAvailable(walletAvailable());
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
   useEffect(() => {
     const saved = readPending();
     if (saved.length === 0) return;
@@ -234,5 +244,5 @@ export function useWallet() {
     [account, chainId]
   );
 
-  return { account, chainId, error, setError, pending, connect, switchChain, send };
+  return { account, chainId, error, setError, pending, available, connect, switchChain, send };
 }

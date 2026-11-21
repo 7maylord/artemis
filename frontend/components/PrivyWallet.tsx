@@ -92,7 +92,7 @@ function PrivyInner({ children }: { children: ReactNode }) {
   );
 
   return (
-    <WalletContext.Provider value={{ account, chainId, error, setError, pending, connect, switchChain, send }}>
+    <WalletContext.Provider value={{ account, chainId, error, setError, pending, available: true, connect, switchChain, send }}>
       {children}
     </WalletContext.Provider>
   );

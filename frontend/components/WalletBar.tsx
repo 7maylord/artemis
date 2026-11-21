@@ -1,19 +1,18 @@
 "use client";
 
 import { CHAIN_ID, EXPLORER, shortAddress, txUrl } from "@/lib/config";
-import { walletAvailable } from "@/lib/hooks";
 import { useWalletContext } from "./wallet-context";
 import { Banner } from "./ui";
 
 export function WalletBar() {
-  const { account, chainId, error, pending, connect, switchChain, setError } = useWalletContext();
+  const { account, chainId, error, pending, available, connect, switchChain, setError } = useWalletContext();
   const wrongChain = Boolean(account) && chainId !== CHAIN_ID;
   const privyEnabled = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        {!privyEnabled && !walletAvailable() ? (
+        {!privyEnabled && !available ? (
           <Banner kind="warn">No injected wallet detected. Reads still work; transactions need a browser wallet.</Banner>
         ) : null}
         <button
