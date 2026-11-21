@@ -42,5 +42,5 @@ yarn-error.log*
 next-env.d.ts
 
 # Playwright output
-frontend/test-results/
-frontend/playwright-report/
+/test-results/
+/playwright-report/
