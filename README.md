@@ -187,6 +187,7 @@ DEPENDENCIES.md       Pinned revisions, licenses and provenance
 ## Running checks
 
 ```bash
+pnpm exec playwright install chromium   # once per machine
 ./scripts/verify.sh
 ```
 

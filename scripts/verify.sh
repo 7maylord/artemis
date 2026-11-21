@@ -19,6 +19,8 @@ cd "$SCRIPT_DIR/../frontend"
 pnpm typecheck
 pnpm lint
 pnpm build
+# Requires `pnpm exec playwright install chromium` once per machine.
+pnpm test:e2e
 cd "$SCRIPT_DIR/../contracts"
 
 if [ "${RUN_UNIPERP_FORK_TEST:-false}" = "true" ]; then
