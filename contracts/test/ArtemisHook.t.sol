@@ -101,8 +101,22 @@ contract ArtemisHookTest is Test {
     }
 
     function _expectSignal(uint64 id, int256 target, uint256 exposure, uint256 priceWad, uint160 priceX96) internal {
+        _expectSignalWithCritical(id, target, exposure, priceWad, priceX96, false);
+    }
+
+    function _expectSignalWithCritical(
+        uint64 id,
+        int256 target,
+        uint256 exposure,
+        uint256 priceWad,
+        uint160 priceX96,
+        bool critical
+    ) internal {
+        uint256 unhedged = ExposureMath.abs(int256(exposure) + target);
         vm.expectEmit(true, true, false, true, address(hook));
-        emit ArtemisHook.HedgeTargetSet(1, id, target, exposure, priceWad, priceX96, uint64(block.timestamp));
+        emit ArtemisHook.HedgeTargetSet(
+            1, id, target, exposure, priceWad, priceX96, uint64(block.timestamp), critical, unhedged
+        );
     }
 
     function test_signalUsesRangeAwareExposureAndHedgeRatio() public {
@@ -117,7 +131,7 @@ contract ArtemisHookTest is Test {
     }
 
     function test_cooldownSuppressesRepeatedSignals() public {
-        hook.setParams(6_500, 0, 60);
+        hook.setParams(6_500, 0, 10_000, 60);
         _arm();
         uint160 price = TickMath.getSqrtPriceAtTick(0);
         (int256 exposure, int256 target) = _expectedTarget(price);
@@ -134,7 +148,7 @@ contract ArtemisHookTest is Test {
     }
 
     function test_driftBandSuppressesSmallMovesButAllowsOutOfRangeUnwind() public {
-        hook.setParams(6_500, 500, 0);
+        hook.setParams(6_500, 500, 10_000, 0);
         _arm();
         uint160 price0 = TickMath.getSqrtPriceAtTick(0);
         (int256 exposure0, int256 target0) = _expectedTarget(price0);
@@ -154,12 +168,12 @@ contract ArtemisHookTest is Test {
         stateView.setSlot0(price2, UPPER + 100);
         (, int256 target2) = _expectedTarget(price2);
         assertEq(target2, 0);
-        _expectSignal(2, 0, 0, _priceWad(price2), price2);
+        _expectSignalWithCritical(2, 0, 0, _priceWad(price2), price2, true);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
     }
 
     function test_outstandingRequestHoldsLatestUntilAcknowledged() public {
-        hook.setParams(6_500, 0, 0);
+        hook.setParams(6_500, 0, 10_000, 0);
         _arm();
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), ""); // request 1
         assertEq(hook.requestOutstanding(), true);
@@ -174,12 +188,12 @@ contract ArtemisHookTest is Test {
         vm.prank(controller);
         hook.acknowledge(1);
         assertEq(hook.requestOutstanding(), false);
-        _expectSignal(2, target2, 0, _priceWad(price2), price2);
+        _expectSignalWithCritical(2, target2, 0, _priceWad(price2), price2, true);
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
     }
 
     function test_unwindEmitsZeroTargetIgnoringCooldown() public {
-        hook.setParams(6_500, 10_000, 1_000);
+        hook.setParams(6_500, 10_000, 10_000, 1_000);
         _arm();
         hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
         vm.warp(block.timestamp + 1);
@@ -205,5 +219,48 @@ contract ArtemisHookTest is Test {
     function test_onlyControllerCanArm() public {
         vm.expectRevert(ArtemisHook.Unauthorized.selector);
         hook.armEpoch(1, position, 6_500);
+    }
+
+    function test_criticalDriftBypassesCooldown() public {
+        hook.setParams(6_500, 0, 500, 3600);
+        _arm();
+        uint160 price0 = TickMath.getSqrtPriceAtTick(0);
+        (int256 exposure0, int256 target0) = _expectedTarget(price0);
+        _expectSignal(1, target0, uint256(exposure0), _priceWad(price0), price0);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        vm.prank(controller);
+        hook.acknowledge(1);
+
+        // Same timestamp would normally be blocked by the 1h cooldown, but the
+        // target change exceeds the 5% critical threshold.
+        uint160 price1 = TickMath.getSqrtPriceAtTick(UPPER + 100);
+        stateView.setSlot0(price1, UPPER + 100);
+        (, int256 target1) = _expectedTarget(price1);
+        _expectSignalWithCritical(2, target1, 0, _priceWad(price1), price1, true);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertEq(hook.nextRequestId(), 3);
+    }
+
+    function test_epochParamsAreSnapshottedAtArm() public {
+        hook.setParams(6_500, 0, 10_000, 60);
+        _arm();
+        (, uint256 band,, uint64 cooldown) = hook.epochParams(1);
+        assertEq(cooldown, 60);
+
+        // Changing templates after arming must not weaken the active epoch.
+        hook.setParams(6_500, 0, 10_000, 3600);
+        (,, uint256 critical, uint64 activeCooldown) = hook.epochParams(1);
+        assertEq(activeCooldown, 60, "active epoch keeps its snapshot");
+        assertEq(band, 0);
+        assertEq(critical, 10_000);
+    }
+
+    function test_paramsAreBounded() public {
+        vm.expectRevert(ArtemisHook.BadParams.selector);
+        hook.setParams(6_500, 2_000, 1_000, 60); // critical below drift
+        vm.expectRevert(ArtemisHook.BadParams.selector);
+        hook.setParams(6_500, 200, 10_001, 60); // critical above BPS
+        vm.expectRevert(ArtemisHook.BadParams.selector);
+        hook.setParams(6_500, 200, 2_000, 1 days + 1);
     }
 }

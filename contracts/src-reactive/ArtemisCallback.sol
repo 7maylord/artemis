@@ -21,6 +21,8 @@ contract ArtemisCallback is AbstractCallback {
     mapping(uint64 => bool) public settledRequest;
     mapping(uint64 => uint64) public requestBySignal;
     mapping(uint64 => uint64) public signalByRequest;
+    mapping(uint64 => bool) public criticalByRequest;
+    mapping(uint64 => uint256) public unhedgedAtSignal;
     uint64 public lastEpoch;
 
     event HedgeDispatched(
@@ -31,9 +33,18 @@ contract ArtemisCallback is AbstractCallback {
         int256 targetWad,
         uint256 observationTime,
         uint64 dispatchTime,
-        uint64 expiry
+        uint64 expiry,
+        bool criticalDrift,
+        uint256 unhedgedWad
     );
-    event HedgeSettled(uint64 indexed requestId, uint64 signalId, bool expired, uint64 settledTime);
+    event HedgeSettled(
+        uint64 indexed requestId,
+        uint64 signalId,
+        bool expired,
+        uint64 settledTime,
+        int256 confirmedWad,
+        uint256 unhedgedAtConfirmation
+    );
     event ScheduledCheckCompleted(uint64 dispatchId, uint64 observedAt, bool closeDue, uint64 completedAt);
     event Skipped(string reason);
 
@@ -62,7 +73,9 @@ contract ArtemisCallback is AbstractCallback {
         uint256 collateralDelta_,
         uint64 expiry_,
         uint64 observationTime_,
-        uint64 dispatchId_
+        uint64 dispatchId_,
+        bool criticalDrift_,
+        uint256 unhedgedWad_
     ) external onlyServiceProvider onlyCallbackSender(reactive_) {
         if (executedSignal[signalId_]) {
             emit Skipped("duplicate signal");
@@ -85,9 +98,20 @@ contract ArtemisCallback is AbstractCallback {
         uint64 requestId = sink.requestExposure(epochId_, targetWad_, collateralDelta_, ethPriceWad_, 100, expiry_);
         requestBySignal[signalId_] = requestId;
         signalByRequest[requestId] = signalId_;
+        criticalByRequest[requestId] = criticalDrift_;
+        unhedgedAtSignal[requestId] = unhedgedWad_;
         lastEpoch = epochId_;
         emit HedgeDispatched(
-            epochId_, signalId_, dispatchId_, requestId, targetWad_, observationTime_, uint64(block.timestamp), expiry_
+            epochId_,
+            signalId_,
+            dispatchId_,
+            requestId,
+            targetWad_,
+            observationTime_,
+            uint64(block.timestamp),
+            expiry_,
+            criticalDrift_,
+            unhedgedWad_
         );
     }
 
@@ -109,7 +133,13 @@ contract ArtemisCallback is AbstractCallback {
         }
         uint64 signalId = signalByRequest[requestId_];
         if (signalId != 0) hook.acknowledge(signalId);
-        emit HedgeSettled(requestId_, signalId, expired_, uint64(block.timestamp));
+        int256 confirmed = sink.confirmedExposureWad();
+        // Signal-time inventory is the only authoritative exposure snapshot we
+        // have at confirmation; report the residual against that same inventory.
+        int256 residual = int256(unhedgedAtSignal[requestId_]) + confirmed;
+        emit HedgeSettled(
+            requestId_, signalId, expired_, uint64(block.timestamp), confirmed, residual < 0 ? 0 : uint256(residual)
+        );
     }
 
     /// @notice Permissionless-style scheduled reconciliation, reached only via the

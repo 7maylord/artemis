@@ -66,7 +66,8 @@ contract ArtemisReactive is AbstractReactive {
         _adapter = adapter_;
         _destinationChainId = destinationChainId_;
         _currentEpoch = initialEpoch_;
-        _hedgeTargetTopic = uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)"));
+        _hedgeTargetTopic =
+            uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64,bool,uint256)"));
         _confirmedTopic = uint256(keccak256("ExposureConfirmed(uint64,int256)"));
         _expiredTopic = uint256(keccak256("ExposureRequestExpired(uint64,int256)"));
 
@@ -165,8 +166,8 @@ contract ArtemisReactive is AbstractReactive {
         _seenLog[key] = true;
         _seenSignal[signalId] = true;
 
-        (int256 targetWad,, uint256 priceWad,, uint64 observationTime) =
-            abi.decode(log_.data, (int256, uint256, uint256, uint160, uint64));
+        (int256 targetWad,, uint256 priceWad,, uint64 observationTime, bool criticalDrift, uint256 unhedgedAtSignal) =
+            abi.decode(log_.data, (int256, uint256, uint256, uint160, uint64, bool, uint256));
         if (priceWad == 0 || block.timestamp > observationTime + MAX_OBSERVATION_AGE) {
             emit Skipped("stale observation");
             return;
@@ -175,7 +176,7 @@ contract ArtemisReactive is AbstractReactive {
         uint64 dispatchId = _nextDispatchId++;
         uint64 expiry = uint64(block.timestamp) + REQUEST_TTL;
         bytes memory payload = abi.encodeWithSignature(
-            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint64,uint64,uint64)",
+            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint64,uint64,uint64,bool,uint256)",
             address(0),
             epochId,
             signalId,
@@ -184,7 +185,9 @@ contract ArtemisReactive is AbstractReactive {
             uint256(0), // collateralDelta: configured by the vault/operator at activation
             expiry,
             observationTime,
-            dispatchId
+            dispatchId,
+            criticalDrift,
+            unhedgedAtSignal
         );
         _requestCallback(payload);
         emit HedgeRelayed(epochId, signalId, dispatchId, _callbackRecipient, observationTime, uint64(block.timestamp));

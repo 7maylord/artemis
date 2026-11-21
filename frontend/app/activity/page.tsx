@@ -6,6 +6,8 @@ import type { Address } from "viem";
 import { fetchLogsBounded } from "@/lib/client";
 import { addressUrl, addresses, deploymentBlock, isConfigured, shortAddress, txUrl } from "@/lib/config";
 import { usePolling } from "@/lib/hooks";
+import { fetchAttempts, explorerTx, type Attempt } from "@/lib/attempts";
+import { formatWad } from "@/lib/useArtemis";
 import { Banner, Panel, Stat } from "@/components/ui";
 
 type Row = {
@@ -132,6 +134,8 @@ export default function ActivityPage() {
         </ul>
       </Panel>
 
+      <AttemptsPanel />
+
       <Panel title="Automation health" note="external dependencies">
         <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
           <li>Oracle freshness: unknown from the browser when no public payload is published; the UI never signs automation.</li>
@@ -148,5 +152,67 @@ export default function ActivityPage() {
         </ul>
       </Panel>
     </div>
+  );
+}
+
+
+function seconds(from: bigint | null, to: bigint | null): string {
+  if (from === null || to === null || to < from) return "—";
+  return `${(to - from).toString()}s`;
+}
+
+function AttemptsPanel() {
+  const { data, error, loading } = usePolling<Attempt[]>(fetchAttempts, 12_000, isConfigured());
+  return (
+    <Panel title="Hedge attempts" note="signal-time inventory used for unhedged estimates">
+      {error ? <Banner kind="warn">Could not load attempt data: {error}</Banner> : null}
+      {loading && !data ? <p className="text-sm text-zinc-500">Loading attempts…</p> : null}
+      {data && data.length === 0 ? <p className="text-sm text-zinc-500">No hedge attempts indexed yet.</p> : null}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="text-zinc-500">
+            <tr>
+              <th className="py-2">Request</th>
+              <th>Target</th>
+              <th>Confirmed</th>
+              <th>Unhedged signal → confirm</th>
+              <th>Critical</th>
+              <th>origin→react</th>
+              <th>react→callback</th>
+              <th>callback→confirm</th>
+              <th>End-to-end</th>
+              <th>Evidence</th>
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {(data ?? []).map((a) => (
+              <tr key={a.requestId.toString()} className="border-t border-zinc-100 dark:border-zinc-800">
+                <td className="py-2">{a.requestId.toString() || "—"}</td>
+                <td>{a.targetWad === null ? "—" : formatWad(a.targetWad)}</td>
+                <td>{a.confirmedWad === null ? "pending" : formatWad(a.confirmedWad)}</td>
+                <td>
+                  {a.unhedgedAtSignal === null ? "—" : formatWad(a.unhedgedAtSignal)}
+                  {" → "}
+                  {a.unhedgedAtConfirmation === null ? "—" : formatWad(a.unhedgedAtConfirmation)}
+                </td>
+                <td>{a.criticalDrift ? "yes" : "no"}</td>
+                <td>{seconds(a.originTime, a.reactTime)}</td>
+                <td>{seconds(a.reactTime, a.callbackTime)}</td>
+                <td>{seconds(a.callbackTime, a.confirmedTime)}</td>
+                <td>{seconds(a.originTime, a.confirmedTime)}</td>
+                <td>
+                  <a className="underline" href={explorerTx(a.callbackTx)} target="_blank" rel="noreferrer">callback</a>{" "}
+                  <a className="underline" href={explorerTx(a.confirmedTx)} target="_blank" rel="noreferrer">confirm</a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs text-zinc-500">
+        Timestamps come from three chains and are not clock-synchronised. These are observations, not a latency SLA.
+        Unhedged-at-confirmation is measured against signal-time inventory.
+      </p>
+    </Panel>
   );
 }

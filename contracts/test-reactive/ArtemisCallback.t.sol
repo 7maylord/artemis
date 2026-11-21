@@ -35,6 +35,10 @@ contract MockSink is IHedgeRequestSink {
     function reconcile() external override {
         ++reconciles;
     }
+
+    function confirmedExposureWad() external view override returns (int256) {
+        return lastTarget;
+    }
 }
 
 contract MockEpochDeadline is IEpochDeadline {
@@ -141,18 +145,38 @@ contract ArtemisCallbackTest is Test {
     function test_onlyProxyCanDeliverCallbacks() public {
         vm.expectRevert();
         callback.executeHedge(
-            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            2000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e17
         );
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            2000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e17
         );
         assertEq(sink.lastTarget(), -2e18);
     }
 
     function test_onlyAuthorizedReactiveInjectedAddressIsAccepted() public {
         bytes memory payload = abi.encodeWithSignature(
-            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint64,uint64,uint64)",
+            "executeHedge(address,uint64,uint64,int256,uint256,uint256,uint64,uint64,uint64,bool,uint256)",
             otherReactive,
             uint64(1),
             SIGNAL_ID,
@@ -170,17 +194,37 @@ contract ArtemisCallbackTest is Test {
     function test_duplicateSignalAndStaleEpochAreSkipped() public {
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            2000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e17
         );
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 2
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            2000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            2,
+            false,
+            1e17
         );
         assertEq(sink.nextId(), 2, "duplicate did not dispatch");
 
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 2, 99, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 3
+            reactive, 2, 99, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 3, false, 1e17
         );
         assertEq(sink.nextId(), 2, "wrong epoch did not dispatch");
     }
@@ -188,11 +232,21 @@ contract ArtemisCallbackTest is Test {
     function test_expiredAndStaleObservationsAreSkipped() public {
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, 1, -2e18, 2000e18, 0, uint64(block.timestamp - 1), uint64(block.timestamp), 1
+            reactive, 1, 1, -2e18, 2000e18, 0, uint64(block.timestamp - 1), uint64(block.timestamp), 1, false, 1e17
         );
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, 2, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp - 86_401), 2
+            reactive,
+            1,
+            2,
+            -2e18,
+            2000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp - 86_401),
+            2,
+            false,
+            1e17
         );
         assertEq(sink.nextId(), 1);
     }
@@ -200,7 +254,17 @@ contract ArtemisCallbackTest is Test {
     function test_settlementReconcilesAndReleasesHookLatch() public {
         vm.prank(address(proxy));
         callback.executeHedge(
-            reactive, 1, SIGNAL_ID, -2e18, 2000e18, 0, uint64(block.timestamp + 100), uint64(block.timestamp), 1
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            2000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e17
         );
         vm.prank(address(proxy));
         callback.settleHedge(reactive, 1, 2, false, uint64(block.timestamp));

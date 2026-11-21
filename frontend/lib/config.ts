@@ -10,6 +10,8 @@ export const RPC_URLS = [
   "https://sepolia.unichain.org",
 ] as const;
 
+export const LASNA_RPC = "https://lasna-rpc.rnk.dev";
+
 function address(value: string | undefined): `0x${string}` | null {
   if (!value || !/^0x[0-9a-fA-F]{40}$/.test(value.trim())) return null;
   return value.trim() as `0x${string}`;

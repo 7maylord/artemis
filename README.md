@@ -86,6 +86,20 @@ kept, and a fresh signal is emitted only after the outstanding request is
 acknowledged. `unwind()` emits a zero target and bypasses band/cooldown. No
 venue call happens inside the swap callback.
 
+### Time-aware hedge improvement
+
+The submitted baseline uses one drift band and cooldown. Artemis uses a separately configured **critical-drift threshold**: ordinary
+drift continues to respect the cooldown, while a materially larger exposure
+deviation can request one prompt protective adjustment. Parameters are bounded
+and snapshotted for each epoch, so an operator cannot silently weaken active
+coverage. This is intended to reduce time unhedged during sharp inventory shifts,
+not to promise an execution time.
+
+The activity view and evidence report, for each request, target versus
+confirmed exposure, unhedged exposure at the signal and confirmation, and the
+four timestamps `origin → react → callback → confirmed`. This makes the value of
+the automation auditable as risk reduction rather than merely as a rebalance.
+
 ## How Reactive Omni helps
 
 Reactive Network provides cross-chain event handling without an Artemis-run
@@ -116,6 +130,20 @@ withholds 80k + 50k for accounting/settlement, and the configured limit is
 2.5M. The reactive contract is funded with 5 lREACT; the destination callback
 holds 0.01 ETH. A failed callback is still charged, so these reserves are
 monitored.
+
+### Latency reporting, not an SLA
+
+Reactive Omni's approximate one-second blocks and instant finality describe one
+part of the automation path, not the end-to-end hedge time. Origin inclusion,
+cross-chain event propagation, callback scheduling, destination inclusion, and
+venue execution add their own delay. Artemis therefore reports stage durations
+and the end-to-end signal-to-confirmed-exposure duration from recorded testnet
+attempts, together with sample size, failures, and clock-comparability caveats.
+
+These figures are testnet observations, **not a production latency SLA**. A
+production SLA would require a defined start/end event, an availability or
+percentile target, measurement method, scope/exclusions, and a remedy for a
+missed commitment; Artemis makes no such promise.
 
 ## Coverage and settlement
 

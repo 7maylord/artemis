@@ -1,6 +1,6 @@
 import { createPublicClient, defineChain, fallback, http, toEventSelector } from "viem";
 import type { AbiEvent, Address, Log } from "viem";
-import { CHAIN_ID, RPC_URLS } from "./config";
+import { CHAIN_ID, LASNA_RPC, RPC_URLS } from "./config";
 import { hedgeTargetEventSignature } from "./abis";
 
 export const chain = defineChain({
@@ -33,6 +33,23 @@ export function getPublicClient() {
 }
 
 export const hedgeTargetTopic = toEventSelector(hedgeTargetEventSignature);
+
+let cachedLasna: ReturnType<typeof createPublicClient> | null = null;
+
+export function getLasnaClient() {
+  if (!cachedLasna) {
+    cachedLasna = createPublicClient({
+      chain: defineChain({
+        id: 5318007,
+        name: "Reactive Lasna",
+        nativeCurrency: { name: "lREACT", symbol: "lREACT", decimals: 18 },
+        rpcUrls: { default: { http: [LASNA_RPC] } },
+      }),
+      transport: http(LASNA_RPC, { timeout: 10_000 }),
+    });
+  }
+  return cachedLasna;
+}
 
 export type LogPage = {
   logs: Log[];

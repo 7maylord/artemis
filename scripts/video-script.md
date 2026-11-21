@@ -30,8 +30,10 @@ Overlay defaults: `hedge 65% · coverage 35% · cap 5% · premium 25 bp`.
 ## 0:40–1:10 — Why Omni changes the design
 
 **Narration**
-"Here's where Reactive Omni matters. A hook swap emits a bounded signal — the
-hook never calls the venue, so a venue failure cannot break a swap. The signal
+"Here's where Reactive Omni matters. A hook swap emits a bounded signal — with
+an epoch-snapshotted critical-drift threshold that can bypass the cooldown for a
+sharp inventory shift. The hook never calls the venue, so a venue failure cannot
+break a swap. The signal
 is an event. ArtemisReactive on Lasna subscribes to it, checks origin chain,
 contract, event shape, epoch identity, freshness and duplicates, then requests
 a callback on Unichain. The callback contract accepts calls only from the

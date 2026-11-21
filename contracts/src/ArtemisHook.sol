@@ -21,6 +21,16 @@ import {ExposureMath} from "./libraries/ExposureMath.sol";
 /// desired target until the controller acknowledges completion.
 contract ArtemisHook is BaseHook {
     uint256 private constant BPS = 10_000;
+    uint64 private constant MAX_COOLDOWN = 1 days;
+
+    /// @notice Parameters fixed at epoch arm; later owner changes cannot weaken
+    /// coverage for an epoch that is already active.
+    struct EpochParams {
+        uint256 hedgeRatioBps;
+        uint256 driftBandBps;
+        uint256 criticalDriftBps;
+        uint64 cooldownSeconds;
+    }
 
     IExposureStateView public immutable stateView;
     address public controller;
@@ -30,9 +40,13 @@ contract ArtemisHook is BaseHook {
     uint64 public epochId;
     ManagedPosition public managed;
 
+    // Templates for future epochs. Active epochs read epochParams[epochId].
     uint256 public hedgeRatioBps = 6_500;
     uint256 public driftBandBps = 200;
+    uint256 public criticalDriftBps = 2_000;
     uint64 public cooldownSeconds = 60;
+
+    mapping(uint64 => EpochParams) public epochParams;
 
     uint64 public lastSignalTime;
     int256 public lastSignaledTarget;
@@ -48,14 +62,16 @@ contract ArtemisHook is BaseHook {
         uint256 ethExposureWad,
         uint256 priceWad,
         uint160 sqrtPriceX96,
-        uint64 timestamp
+        uint64 timestamp,
+        bool criticalDrift,
+        uint256 unhedgedWad
     );
     event ManagedPositionArmed(uint64 indexed epochId, ManagedPosition position, uint256 hedgeRatioBps);
     event Disarmed(uint64 indexed epochId);
     event RequestAcknowledged(uint64 indexed requestId);
     event AcknowledgerSet(address acknowledger);
     event ControllerSet(address controller);
-    event ParamsSet(uint256 hedgeRatioBps, uint256 driftBandBps, uint64 cooldownSeconds);
+    event ParamsSet(uint256 hedgeRatioBps, uint256 driftBandBps, uint256 criticalDriftBps, uint64 cooldownSeconds);
 
     error Unauthorized();
     error BadParams();
@@ -104,7 +120,13 @@ contract ArtemisHook is BaseHook {
         external
         onlyController
     {
-        if (_hedgeRatioBps > BPS) revert BadParams();
+        if (_hedgeRatioBps > BPS || _hedgeRatioBps > BPS) revert BadParams();
+        epochParams[_epochId] = EpochParams({
+            hedgeRatioBps: _hedgeRatioBps,
+            driftBandBps: driftBandBps,
+            criticalDriftBps: criticalDriftBps,
+            cooldownSeconds: cooldownSeconds
+        });
         epochId = _epochId;
         managed = position;
         hedgeRatioBps = _hedgeRatioBps;
@@ -152,16 +174,25 @@ contract ArtemisHook is BaseHook {
         latestDesiredTarget = 0;
         lastSignaledTarget = 0;
         lastSignalTime = uint64(block.timestamp);
-        emit HedgeTargetSet(epochId, id, 0, 0, 0, 0, uint64(block.timestamp));
+        emit HedgeTargetSet(epochId, id, 0, 0, 0, 0, uint64(block.timestamp), false, 0);
         emit Disarmed(epochId);
     }
 
-    function setParams(uint256 _hedgeRatioBps, uint256 _driftBandBps, uint64 _cooldownSeconds) external onlyOwner {
+    /// @notice Set templates for future epochs. Active epochs keep their snapshot.
+    function setParams(
+        uint256 _hedgeRatioBps,
+        uint256 _driftBandBps,
+        uint256 _criticalDriftBps,
+        uint64 _cooldownSeconds
+    ) external onlyOwner {
         if (_hedgeRatioBps > BPS || _driftBandBps > BPS) revert BadParams();
+        if (_criticalDriftBps < _driftBandBps || _criticalDriftBps > BPS) revert BadParams();
+        if (_cooldownSeconds > MAX_COOLDOWN) revert BadParams();
         hedgeRatioBps = _hedgeRatioBps;
         driftBandBps = _driftBandBps;
+        criticalDriftBps = _criticalDriftBps;
         cooldownSeconds = _cooldownSeconds;
-        emit ParamsSet(_hedgeRatioBps, _driftBandBps, _cooldownSeconds);
+        emit ParamsSet(_hedgeRatioBps, _driftBandBps, _criticalDriftBps, _cooldownSeconds);
     }
 
     // --- hook -------------------------------------------------------------
@@ -185,29 +216,58 @@ contract ArtemisHook is BaseHook {
             uint256 priceWad = ExposureMath.priceWadFromSqrtPriceX96(
                 sqrtPriceX96, managed.token0IsEth, managed.token0Decimals, managed.token1Decimals
             );
-            _maybeSignal(-(exposure * int256(hedgeRatioBps) / int256(BPS)), exposure, priceWad, sqrtPriceX96);
+            EpochParams memory params = epochParams[epochId];
+            _maybeSignal(
+                -(exposure * int256(params.hedgeRatioBps) / int256(BPS)), exposure, priceWad, sqrtPriceX96, params
+            );
         }
         return (IHooks.afterSwap.selector, 0);
     }
 
-    function _maybeSignal(int256 target, int256 exposure, uint256 priceWad, uint160 sqrtPriceX96) internal {
+    function _maybeSignal(
+        int256 target,
+        int256 exposure,
+        uint256 priceWad,
+        uint160 sqrtPriceX96,
+        EpochParams memory params
+    ) internal {
         latestDesiredTarget = target;
         if (requestOutstanding) return; // keep the latest target, wait for acknowledgement
-        if (lastSignalTime != 0 && block.timestamp < lastSignalTime + cooldownSeconds) return;
-        if (lastSignalTime != 0) {
-            uint256 drift = ExposureMath.abs(target - lastSignaledTarget);
-            uint256 band = ExposureMath.abs(lastSignaledTarget) * driftBandBps / BPS;
-            if (drift < band) return;
+        if (lastSignalTime == 0) {
+            _emitSignal(nextRequestId++, target, exposure, priceWad, sqrtPriceX96, false);
+            return;
         }
 
-        uint64 id = nextRequestId++;
-        _emitSignal(id, target, exposure, priceWad, sqrtPriceX96);
+        uint256 base = ExposureMath.abs(lastSignaledTarget);
+        if (base == 0) base = ExposureMath.abs(target);
+        uint256 drift = ExposureMath.abs(target - lastSignaledTarget);
+        uint256 criticalThreshold = base * params.criticalDriftBps / BPS;
+        bool critical = lastSignaledTarget != 0 && drift >= criticalThreshold;
+
+        if (!critical) {
+            if (block.timestamp < lastSignalTime + params.cooldownSeconds) return;
+            uint256 band = base * params.driftBandBps / BPS;
+            if (drift < band) return;
+        }
+        _emitSignal(nextRequestId++, target, exposure, priceWad, sqrtPriceX96, critical);
     }
 
-    function _emitSignal(uint64 id, int256 target, int256 exposure, uint256 priceWad, uint160 sqrtPriceX96) internal {
+    function _emitSignal(
+        uint64 id,
+        int256 target,
+        int256 exposure,
+        uint256 priceWad,
+        uint160 sqrtPriceX96,
+        bool critical
+    ) internal {
+        // Unhedged inventory after this target is requested. This is a signal-time
+        // estimate; the confirmed value is reported against the same inventory.
+        uint256 unhedged = ExposureMath.abs(exposure + target);
         lastSignaledTarget = target;
         lastSignalTime = uint64(block.timestamp);
         requestOutstanding = true;
-        emit HedgeTargetSet(epochId, id, target, uint256(exposure), priceWad, sqrtPriceX96, uint64(block.timestamp));
+        emit HedgeTargetSet(
+            epochId, id, target, uint256(exposure), priceWad, sqrtPriceX96, uint64(block.timestamp), critical, unhedged
+        );
     }
 }

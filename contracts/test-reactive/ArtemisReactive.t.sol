@@ -45,7 +45,7 @@ contract ArtemisReactiveTest is Test {
         );
         reactive.setCallbackRecipient(address(callback));
 
-        hedgeTopic = uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)"));
+        hedgeTopic = uint256(keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64,bool,uint256)"));
         confirmedTopic = uint256(keccak256("ExposureConfirmed(uint64,int256)"));
     }
 
@@ -79,7 +79,9 @@ contract ArtemisReactiveTest is Test {
         internal
         returns (IReactive.LogRecord memory)
     {
-        bytes memory data = abi.encode(int256(-2e18), uint256(1e18), uint256(2000e18), uint160(0), observationTime_);
+        bytes memory data = abi.encode(
+            int256(-2e18), uint256(1e18), uint256(2000e18), uint160(0), observationTime_, false, uint256(1e18)
+        );
         return _log(ORIGIN_CHAIN, HOOK_ADDR, hedgeTopic, epochId_, signalId_, 3, data);
     }
 

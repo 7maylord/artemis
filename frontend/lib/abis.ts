@@ -310,3 +310,78 @@ export const adapterAbi = [
 
 export const hedgeTargetEventSignature =
   "HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)";
+
+// Events added for the critical-drift path and per-stage evidence.
+export const hookSignalAbi = [
+  {
+    type: "event",
+    name: "HedgeTargetSet",
+    inputs: [
+      { name: "epochId", type: "uint64", indexed: true },
+      { name: "requestId", type: "uint64", indexed: true },
+      { name: "targetWad", type: "int256", indexed: false },
+      { name: "ethExposureWad", type: "uint256", indexed: false },
+      { name: "priceWad", type: "uint256", indexed: false },
+      { name: "sqrtPriceX96", type: "uint160", indexed: false },
+      { name: "timestamp", type: "uint64", indexed: false },
+      { name: "criticalDrift", type: "bool", indexed: false },
+      { name: "unhedgedWad", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
+] as const;
+
+export const callbackAbi = [
+  {
+    type: "event",
+    name: "HedgeDispatched",
+    inputs: [
+      { name: "epochId", type: "uint64", indexed: true },
+      { name: "signalId", type: "uint64", indexed: true },
+      { name: "dispatchId", type: "uint64", indexed: false },
+      { name: "requestId", type: "uint64", indexed: false },
+      { name: "targetWad", type: "int256", indexed: false },
+      { name: "observationTime", type: "uint256", indexed: false },
+      { name: "dispatchTime", type: "uint64", indexed: false },
+      { name: "expiry", type: "uint64", indexed: false },
+      { name: "criticalDrift", type: "bool", indexed: false },
+      { name: "unhedgedWad", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "HedgeSettled",
+    inputs: [
+      { name: "requestId", type: "uint64", indexed: true },
+      { name: "signalId", type: "uint64", indexed: false },
+      { name: "expired", type: "bool", indexed: false },
+      { name: "settledTime", type: "uint64", indexed: false },
+      { name: "confirmedWad", type: "int256", indexed: false },
+      { name: "unhedgedAtConfirmation", type: "uint256", indexed: false },
+    ],
+    anonymous: false,
+  },
+  {
+    type: "event",
+    name: "Skipped",
+    inputs: [{ name: "reason", type: "string", indexed: false }],
+    anonymous: false,
+  },
+] as const;
+
+export const reactiveAbi = [
+  {
+    type: "event",
+    name: "HedgeRelayed",
+    inputs: [
+      { name: "epochId", type: "uint64", indexed: true },
+      { name: "signalId", type: "uint64", indexed: true },
+      { name: "dispatchId", type: "uint64", indexed: false },
+      { name: "recipient", type: "address", indexed: false },
+      { name: "observationTime", type: "uint64", indexed: false },
+      { name: "requestTime", type: "uint64", indexed: false },
+    ],
+    anonymous: false,
+  },
+] as const;

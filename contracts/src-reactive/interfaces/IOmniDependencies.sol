@@ -19,6 +19,8 @@ interface IHedgeRequestSink {
     function expire(uint64 requestId) external;
 
     function reconcile() external;
+
+    function confirmedExposureWad() external view returns (int256);
 }
 
 /// @notice Narrow view used by scheduled checks.
