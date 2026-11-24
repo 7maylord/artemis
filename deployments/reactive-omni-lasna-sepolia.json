@@ -1,5 +1,5 @@
 {
-  "_source": "contracts/script-reactive final deployment + one-time wiring 2026-11-20",
+  "_source": "Verified live Omni deployment after execution-price fix, 2026-11-24",
   "origin": {
     "chain": "Unichain Sepolia",
     "chainId": 1301,
@@ -12,10 +12,10 @@
     "rpc": "https://lasna-rpc.rnk.dev",
     "systemContract": "0x8888888888888888888888888888888888888888",
     "legacyCronContract": "0x0000000000000000000000000000000000fffFfF",
-    "artemisReactive": "0x38977CF2979F5040b5Cc660812E1fAF802E15ADc",
+    "artemisReactive": "0xdd552b4db4007d4973adc12a46928ef5bc411c5d",
     "reactiveFundingLReact": "5.0",
     "subscriptions": [
-      "HedgeTargetSet from ArtemisHook",
+      "HedgeTargetSet (current and legacy signatures) from ArtemisHook",
       "ExposureConfirmed from UniPerpHedgeAdapter",
       "ExposureRequestExpired from UniPerpHedgeAdapter",
       "Cron100 from legacy system contract"
@@ -24,20 +24,22 @@
   "destination": {
     "chain": "Unichain Sepolia",
     "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
-    "artemisCallback": "0x22847d2009eC639F821f59C6B4dc8F3171a77AF4",
+    "artemisCallback": "0xFBA189e8974Deaa560355276F92ba604994e6389",
     "callbackFundingEth": "0.01",
     "callbackGasLimit": 2500000,
-    "gasEstimateExecuteHedge": 978308,
-    "proxyExtraGas": 80000,
-    "proxyMaxChargeGas": 50000,
-    "callbackSender": "0x38977CF2979F5040b5Cc660812E1fAF802E15ADc"
+    "executionPriceSource": "0x28f572359b19102c64ad5ba6004a7f94e2adf2c9",
+    "maxExecutionPriceAgeSeconds": 90,
+    "callbackSender": "0xdd552b4db4007d4973adc12a46928ef5bc411c5d"
   },
+  "operationalNotes": [
+    "Reactive debt blocks react(); monitor debt and call coverDebt() after funding.",
+    "Origin pool spot is used only for LP exposure evidence; venue execution bounds use the destination price source with fresh publish time.",
+    "Keep the managed v4 pool price away from its minimum tick: a zero priceWad is skipped by the reactive contract."
+  ],
   "verified": {
     "reactive.callbackRecipient": "ArtemisCallback",
-    "callback._SERVICE_PROVIDER": "official callback proxy",
-    "callback._CALLBACK_SENDER": "ArtemisReactive",
     "adapter.controller": "ArtemisCallback",
     "hook.acknowledger": "ArtemisCallback",
-    "endToEnd": "swap -> Lasna react -> callback -> confirmed venue exposure verified; see artemis-unichain-sepolia.json liveEvidence"
+    "endToEnd": "one fully verified chain recorded in deployments/evidence.md; repeated attempts recorded in deployments/evidence-attempts.csv"
   }
 }

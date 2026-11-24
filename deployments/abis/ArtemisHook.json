@@ -939,6 +939,19 @@
   },
   {
     "type": "function",
+    "name": "criticalDriftBps",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "disarm",
     "inputs": [],
     "outputs": [],
@@ -964,6 +977,40 @@
     "outputs": [
       {
         "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "epochParams",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "hedgeRatioBps",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "driftBandBps",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "criticalDriftBps",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "cooldownSeconds",
         "type": "uint64",
         "internalType": "uint64"
       }
@@ -1243,6 +1290,11 @@
         "internalType": "uint256"
       },
       {
+        "name": "_criticalDriftBps",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
         "name": "_cooldownSeconds",
         "type": "uint64",
         "internalType": "uint64"
@@ -1355,6 +1407,18 @@
         "type": "uint64",
         "indexed": false,
         "internalType": "uint64"
+      },
+      {
+        "name": "criticalDrift",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      },
+      {
+        "name": "unhedgedWad",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -1433,6 +1497,12 @@
       },
       {
         "name": "driftBandBps",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "criticalDriftBps",
         "type": "uint256",
         "indexed": false,
         "internalType": "uint256"

@@ -247,6 +247,13 @@
     "stateMutability": "nonpayable"
   },
   {
+    "type": "function",
+    "name": "subscribeSignalTopics",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
     "type": "event",
     "name": "Callback",
     "inputs": [

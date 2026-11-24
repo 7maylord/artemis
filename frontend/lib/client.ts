@@ -1,7 +1,6 @@
-import { createPublicClient, defineChain, fallback, http, toEventSelector } from "viem";
+import { createPublicClient, defineChain, fallback, http } from "viem";
 import type { AbiEvent, Address, Log } from "viem";
 import { CHAIN_ID, LASNA_RPC, RPC_URLS } from "./config";
-import { hedgeTargetEventSignature } from "./abis";
 
 export const chain = defineChain({
   id: CHAIN_ID,
@@ -32,7 +31,8 @@ export function getPublicClient() {
   return cached;
 }
 
-export const hedgeTargetTopic = toEventSelector(hedgeTargetEventSignature);
+export const hedgeTargetTopic =
+  "0x660e974b77e3ba7ba49b9b31a1f3ba6afeaa572bcb0118b1d0cc6cde2d095f9e"; // legacy HedgeTargetSet topic
 
 let cachedLasna: ReturnType<typeof createPublicClient> | null = null;
 

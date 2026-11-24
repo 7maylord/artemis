@@ -26,6 +26,11 @@
         "name": "hook_",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "executionPriceSource_",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "payable"
@@ -33,6 +38,19 @@
   {
     "type": "receive",
     "stateMutability": "payable"
+  },
+  {
+    "type": "function",
+    "name": "MAX_EXECUTION_PRICE_AGE",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -82,6 +100,25 @@
   },
   {
     "type": "function",
+    "name": "criticalByRequest",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "epochDeadline",
     "inputs": [],
     "outputs": [
@@ -118,7 +155,12 @@
         "internalType": "int256"
       },
       {
-        "name": "ethPriceWad_",
+        "name": "signalExposureWad_",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "",
         "type": "uint256",
         "internalType": "uint256"
       },
@@ -141,6 +183,16 @@
         "name": "dispatchId_",
         "type": "uint64",
         "internalType": "uint64"
+      },
+      {
+        "name": "criticalDrift_",
+        "type": "bool",
+        "internalType": "bool"
+      },
+      {
+        "name": "unhedgedWad_",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "outputs": [],
@@ -161,6 +213,19 @@
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "executionPriceSource",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IExecutionPriceSource"
       }
     ],
     "stateMutability": "view"
@@ -332,6 +397,25 @@
   },
   {
     "type": "function",
+    "name": "signalExposureWad",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "sink",
     "inputs": [],
     "outputs": [
@@ -339,6 +423,25 @@
         "name": "",
         "type": "address",
         "internalType": "contract IHedgeRequestSink"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "unhedgedAtSignal",
+    "inputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
       }
     ],
     "stateMutability": "view"
@@ -394,6 +497,18 @@
         "type": "uint64",
         "indexed": false,
         "internalType": "uint64"
+      },
+      {
+        "name": "criticalDrift",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      },
+      {
+        "name": "unhedgedWad",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false
@@ -425,6 +540,18 @@
         "type": "uint64",
         "indexed": false,
         "internalType": "uint64"
+      },
+      {
+        "name": "confirmedWad",
+        "type": "int256",
+        "indexed": false,
+        "internalType": "int256"
+      },
+      {
+        "name": "unhedgedAtConfirmation",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
       }
     ],
     "anonymous": false

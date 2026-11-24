@@ -1,32 +1,32 @@
 {
-  "_source": "contracts/script-artemis/DeployArtemis.s.sol final clean broadcast 2026-11-20",
-  "_superseded": "All earlier deployments/addresses in this file's history are abandoned. Use only the addresses below.",
+  "_source": "Verified live stack after Omni execution-price fix, 2026-11-24",
+  "_superseded": "Earlier manifests in this path were assembled from mixed redeploys. Use only the addresses below.",
   "chainId": 1301,
   "rpcUrl": "https://sepolia.unichain.org",
   "explorer": "https://sepolia.uniscan.xyz",
   "deployer": "0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d",
   "venue": "uniperp-artemis-owned-unichain-sepolia.json",
   "contracts": {
-    "UniPerpVenue": "0xcdec0ee8453de24ed927297bb25b577c82e37d45",
+    "UniPerpVenue": "0xcdEc0eE8453DE24Ed927297bb25B577C82E37D45",
     "UniPerpHedgeAdapter": "0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc",
     "ArtemisHook": "0x92A90943bD4f19005454153BCDC808620c2D4040",
-    "ArtemisVault": "0x30c693bc41b07c50965821089958938e93f34958",
-    "UnderwriterVault": "0x43E300Ee9F73aE6fAA821c6f36Dc96b5BDcECCe8",
-    "UniPerpPriceSource": "0x71d366b7218d69043775c212df716927a8e37680",
-    "EpochSettlement": "0x8F668D1fDd38694880da36B0A7924352a107b8b9"
+    "ArtemisVault": "0x30c693BC41b07C50965821089958938E93f34958",
+    "UnderwriterVault": "0x6e81fB579De100A4b4A4b68B4d5867eEd91833b4",
+    "UniPerpPriceSource": "0x28f572359b19102c64ad5ba6004a7f94e2adf2c9",
+    "EpochSettlement": "0x8F668d1fDd38694880dA36B0a7924352A107b8b9"
   },
   "armedPool": {
-    "poolId": "0x4da29b4f40d748aa6c96df65b914cecf2194a1d900d6da3a24acd3ebcb1ce8d5",
+    "poolId": "0x5b23217e3ed1ebd48cd0e99fbfa7f7d16bbca628b6275b91c563a1ec1e2a9b87",
     "epoch": 1,
     "state": "Active"
   },
-  "liveEvidence": {
-    "_note": "Self-deployed venue with mock assets. Live testnet flow, not mainnet.",
-    "originSwapTx": "0xa4e4faa1f56b1088d1f53538dc6c0dacd63668de4cbe5069f98b2cd988e8ac97",
-    "lasnaRequestTx": "0x0f428deaa134becee82e3c4acf1e8ed8658785e7c8f2ea574013833c7236e209",
-    "destinationCallbackTx": "0x65d96782c1726d2e470074a3b1c27743995b579362b750c12fb014f75f8fe715",
-    "confirmedExposureWad": "-65648050000000000",
-    "venueAggregateExposureWad": "-65648050000000000",
-    "venuePositionCount": 1
-  }
+  "verifiedWiring": {
+    "venue.controller": "UniPerpHedgeAdapter",
+    "adapter.vault": "ArtemisVault",
+    "adapter.controller": "ArtemisCallback",
+    "vault.controller": "EpochSettlement",
+    "hook.acknowledger": "ArtemisCallback",
+    "underwriter.settlement": "EpochSettlement"
+  },
+  "note": "Testnet deployment against the self-deployed UniPerp venue with mock assets. Not mainnet."
 }
