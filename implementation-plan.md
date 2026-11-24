@@ -1,6 +1,6 @@
 # Artemis implementation plan
 
-Planning date: November 16, 2026 (Africa/Lagos). Target: demo freeze December 2;
+Planning date: November 16, 2026; updated November 21, 2026 (Africa/Lagos). Target: demo freeze December 2;
 submission by December 5, subject to the exact DoraHacks cutoff. Dates are delivery
 targets, not a guarantee. [PRD](prd.md) is the product contract; [addendum](addendum.md)
 defines component responsibilities.
@@ -49,7 +49,10 @@ venue issue. A local double cannot satisfy the final live-integration criterion.
 - Implement hooks and CREATE2 permission-address mining. Emit target signals on
   relevant swaps and strategy allocation changes; support a zero target on unwind.
 - Apply a drift band and timestamp-based cooldown to avoid overtrading; preserve
-  the latest desired target while an earlier request is unresolved.
+  the latest desired target while an earlier request is unresolved. Verify the
+  implemented critical-drift threshold for a prompt protective adjustment that
+  can bypass the ordinary cooldown, with bounded, epoch-snapshotted parameters.
+  Do not describe this as a latency guarantee.
 
 **Acceptance:** Foundry tests prove actual managed inventory/exposure across
 in-range and out-of-range states; swaps generate bounded, correctly sized signals.
@@ -69,8 +72,10 @@ No loop over LPs or external venue calls runs in the swap callback.
 
 **Acceptance:** real swap → origin event → Lasna transaction → destination callback
 → confirmed venue exposure, with linked transaction hashes. A forged callback,
-duplicate request, or delayed old-epoch request cannot alter the strategy. Publish
-callback latency and fill latency separately.
+duplicate request, or delayed old-epoch request cannot alter the strategy. Record
+the target and confirmed exposure, unhedged exposure at signal and confirmation,
+and origin → react → callback → confirmation timestamps. Publish per-stage and
+end-to-end latency separately, including timestamp/clock limitations.
 
 ## 4. Reserved coverage and settlement — November 25–28
 
@@ -101,7 +106,9 @@ from the submitted live flow.
 - Underwriter page: deposit, reserved/free capital, earned premiums, claims, and
   redemption availability with explanations of frozen operations.
 - Activity view: correlated chain events and explorer links; show errors, retries,
-  missing oracle data, gas funding, and pending venue execution.
+  missing oracle data, gas funding, and pending venue execution. For each request,
+  show target versus confirmed exposure, unhedged-exposure reduction, each timing
+  stage, and whether the critical-drift path was used.
 - Use deployment-block-bounded, paginated log reads and reconnect-safe polling;
   contract views remain authoritative. Handle wrong chain, wallet rejection,
   transaction replacement, RPC throttling, and browser reload during pending work.
@@ -126,9 +133,11 @@ and submission buffer. Do not schedule core functionality for the last day.
   reservations; ordinary withdrawals never spend reserved capital; shares and
   redemption totals conserve value; settled epochs cannot mutate through callbacks.
 - Record at least ten real hedge attempts with request ID, all available hashes,
-  observation method, origin/callback/confirmation times, success/failure, gas, and
-  venue costs. Identify cross-chain timestamp limitations; report sample size and
-  failures, and do not claim a statistical SLA from a small demonstration.
+  observation method, origin/react/callback/confirmation times, target and
+  confirmed exposure, unhedged exposure at signal and confirmation, success/failure,
+  gas, and venue costs. Identify cross-chain timestamp limitations; report sample
+  size, per-stage and end-to-end latency distributions, and failures. State that
+  testnet measurements are observations—not a production latency SLA.
 - Publish deployment manifests, verified sources where supported, current ABIs,
   setup/faucet instructions, admin/trust assumptions, known limitations, and licenses.
 - Make a video under three minutes covering an LP action, automatic hedge, the

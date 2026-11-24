@@ -56,7 +56,7 @@ contract TriggerOmniSignalScript is Script {
                     key,
                     IPoolSwap.Params({
                         zeroForOne: false,
-                        amountSpecified: int256(vm.envOr("REVERSE_USDC", uint256(8_000e6))),
+                        amountSpecified: -int256(vm.envOr("REVERSE_USDC", uint256(8_000e6))),
                         sqrtPriceLimitX96: 1_461_446_703_485_210_103_287_273_052_039_753_663
                     }),
                     IPoolSwap.TestSettings({takeClaims: false, settleUsingBurn: false}),
@@ -67,7 +67,7 @@ contract TriggerOmniSignalScript is Script {
             IPoolSwap(POOL_SWAP)
                 .swap(
                     key,
-                    IPoolSwap.Params({zeroForOne: true, amountSpecified: -50e15, sqrtPriceLimitX96: 4_295_128_740}),
+                    IPoolSwap.Params({zeroForOne: true, amountSpecified: -5e14, sqrtPriceLimitX96: 4_295_128_740}),
                     IPoolSwap.TestSettings({takeClaims: false, settleUsingBurn: false}),
                     ""
                 );

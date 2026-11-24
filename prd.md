@@ -3,7 +3,7 @@ title: Artemis — Automated LP Hedging and Capped Loss Coverage
 status: final
 version: 2.0
 created: 2026-11-15
-updated: 2026-11-16
+updated: 2026-11-21
 ---
 
 # Artemis product requirements
@@ -105,8 +105,12 @@ Already-active coverage cannot be retroactively reduced after a hedge failure.
   liquidity, ticks, token ordering, and decimals. Recompute after relevant swaps
   and strategy liquidity changes, including initial allocation and unwind.
 - **FR-4 — Automation:** emit an absolute hedge target when drift exceeds a
-  configured band. Reactive delivers a request to the UniPerp adapter; users
-  must not need to leave the frontend open for subsequent adjustments.
+  configured band. Support a separately configured critical-drift threshold
+  that bypasses the ordinary cooldown for a prompt protective adjustment; normal
+  drift continues to use the cooldown to limit churn. Reactive delivers the
+  request to the UniPerp adapter; users must not need to leave the frontend open
+  for subsequent adjustments. Any volatility-aware band tuning is bounded,
+  snapshot per epoch, and cannot weaken an already-active policy.
 - **FR-5 — Truthful state:** track requested, pending, partially filled, confirmed,
   failed, and closing exposure separately. An order submission or callback
   receipt does not mean a hedge exists. Read authoritative venue position state.
@@ -148,8 +152,11 @@ Already-active coverage cannot be retroactively reduced after a hedge failure.
 - **FR-13 — Underwriter dashboard:** provide deposit/redemption controls and
   reserve/premium/claim accounting. Disable unavailable actions with a reason.
 - **FR-14 — Execution timeline:** link origin, Reactive, callback, and confirmed
-  execution transactions using one epoch/request identifier. Display failures
-  and retries rather than omitting them from the measured sample.
+  execution transactions using one epoch/request identifier. For every attempt,
+  display the target and confirmed exposure, exposure remaining unhedged at
+  signal and confirmation, origin-to-react, react-to-callback, callback-to-
+  confirmation, and end-to-end durations when timestamps are available. Display
+  failures and retries rather than omitting them from the measured sample.
 - **FR-15 — Reproducible demo:** provide a public repository, deployed addresses,
   verified contract sources where supported, full-loop transaction evidence,
   setup instructions, dependency attribution, and a video under three minutes.
@@ -173,8 +180,11 @@ do not hide a new server behind a claim of fully autonomous operation.
   test pool's spot price alone must not authorize an insurance payout.
 - Publish every demo trust assumption and admin power. Pause authority cannot
   rewrite active coverage terms or arbitrarily withdraw reserved funds.
-- Track actual event-to-confirmed-hedge latency; one-second Reactive blocks
-  are not a one-second end-to-end execution guarantee.
+- Track actual event-to-confirmed-hedge latency and time unhedged. One-second
+  Reactive blocks are not a one-second end-to-end execution guarantee: origin
+  inclusion, event propagation, callback scheduling, destination inclusion, and
+  venue execution remain distinct stages. Testnet measurements are observations,
+  not a production latency SLA.
 - Unit, integration, fuzz, and invariant checks must cover value conservation,
   reserve accounting, authentication, stale orders, and partial/failing execution.
 
@@ -191,10 +201,13 @@ redemption, AI, cross-chain collateral bridging, and mainnet deployment.
 
 Success means a reproducible enrolled LP → live hedge → closed hedge → settled
 position → eligible payout/redemption flow. Collect at least ten hedge attempts
-and report success/failure counts and observed latency distribution; small-sample
-figures are demonstrations, not an SLA. Include both a no-claim and a capped-claim
-test scenario. Deterministic local scenarios may drive extreme prices; distinguish
-them from live-testnet evidence. Never manipulate a shared venue for the demo.
+and report success/failure counts, per-stage and end-to-end latency distributions,
+and unhedged-exposure reduction from signal to confirmation. Publish the sample
+size, timestamp source, clock-comparability limitations, and failures. Small-
+sample testnet figures are demonstrations, not a production latency SLA. Include
+both a no-claim and a capped-claim test scenario. Deterministic local scenarios
+may drive extreme prices; distinguish them from live-testnet evidence. Never
+manipulate a shared venue for the demo.
 
 Counter-metrics: gas and venue costs per adjustment, turnover, time unhedged,
 failed requests, and remaining free underwriting capacity. Faster execution is
