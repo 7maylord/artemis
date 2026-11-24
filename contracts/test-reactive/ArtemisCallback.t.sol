@@ -4,7 +4,12 @@ pragma solidity ^0.8.29;
 import {Test} from "forge-std/Test.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {ArtemisCallback} from "../src-reactive/ArtemisCallback.sol";
-import {IHedgeRequestSink, IEpochDeadline, IHookAck} from "../src-reactive/interfaces/IOmniDependencies.sol";
+import {
+    IHedgeRequestSink,
+    IEpochDeadline,
+    IHookAck,
+    IExecutionPriceSource
+} from "../src-reactive/interfaces/IOmniDependencies.sol";
 
 contract MockSink is IHedgeRequestSink {
     uint64 public nextId = 1;
@@ -13,13 +18,15 @@ contract MockSink is IHedgeRequestSink {
     uint64 public expiredId;
     uint256 public reconciles;
     int256 public lastTarget;
+    uint256 public lastExecutionPrice;
 
-    function requestExposure(uint64, int256 targetWad_, uint256, uint256, uint256, uint64)
+    function requestExposure(uint64, int256 targetWad_, uint256, uint256 ethPriceWad_, uint256, uint64)
         external
         override
         returns (uint64)
     {
         lastTarget = targetWad_;
+        lastExecutionPrice = ethPriceWad_;
         lastRequestId = nextId++;
         return lastRequestId;
     }
@@ -67,6 +74,20 @@ contract MockHookAck is IHookAck {
 
     function acknowledge(uint64 requestId_) external override {
         lastAcked = requestId_;
+    }
+}
+
+contract MockExecutionPriceSource is IExecutionPriceSource {
+    uint256 public priceWad = 2_000e18;
+    uint64 public observedAt;
+
+    function latestPriceWad() external view returns (uint256, uint64) {
+        return (priceWad, observedAt);
+    }
+
+    function set(uint256 priceWad_, uint64 observedAt_) external {
+        priceWad = priceWad_;
+        observedAt = observedAt_;
     }
 }
 
@@ -126,6 +147,7 @@ contract ArtemisCallbackTest is Test {
     MockSink internal sink;
     MockEpochDeadline internal epochs;
     MockHookAck internal hook;
+    MockExecutionPriceSource internal executionPrice;
 
     address internal reactive = address(0xAAAA);
     address internal otherReactive = address(0xBBBB);
@@ -137,8 +159,15 @@ contract ArtemisCallbackTest is Test {
         sink = new MockSink();
         epochs = new MockEpochDeadline();
         hook = new MockHookAck();
+        executionPrice = new MockExecutionPriceSource();
+        executionPrice.set(2_000e18, uint64(block.timestamp));
         callback = new ArtemisCallback(
-            IPayable(payable(address(proxy))), reactive, address(sink), address(epochs), address(hook)
+            IPayable(payable(address(proxy))),
+            reactive,
+            address(sink),
+            address(epochs),
+            address(hook),
+            address(executionPrice)
         );
     }
 
@@ -328,6 +357,48 @@ contract ArtemisCallbackTest is Test {
         emit ArtemisCallback.HedgeSettled(1, SIGNAL_ID, false, uint64(block.timestamp), -2e18, 1e18);
         vm.prank(address(proxy));
         callback.settleHedge(reactive, 1, 2, false, uint64(block.timestamp));
+    }
+
+    function test_usesDestinationExecutionPriceNotOriginPoolPrice() public {
+        executionPrice.set(2_000e18, uint64(block.timestamp));
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            1_917e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        // The pool spot was 1,917; bounds must instead use the venue mark.
+        assertEq(sink.lastTarget(), -2e18);
+        assertEq(sink.lastExecutionPrice(), 2_000e18);
+    }
+
+    function test_staleExecutionPriceDoesNotSubmitOrder() public {
+        executionPrice.set(2_000e18, uint64(block.timestamp - callback.MAX_EXECUTION_PRICE_AGE() - 1));
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            1_917e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        assertEq(sink.nextId(), 1, "stale execution mark must not submit an order");
     }
 
     function test_scheduledCheckReconcilesAndReportsCloseDue() public {

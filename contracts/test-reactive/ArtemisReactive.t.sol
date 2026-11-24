@@ -6,7 +6,14 @@ import {IReactive} from "@reactive/src/interfaces/IReactive.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {ArtemisReactive} from "../src-reactive/ArtemisReactive.sol";
 import {ArtemisCallback} from "../src-reactive/ArtemisCallback.sol";
-import {MockSink, MockEpochDeadline, MockHookAck, MockProxy, MockSystemContract} from "./ArtemisCallback.t.sol";
+import {
+    MockSink,
+    MockEpochDeadline,
+    MockHookAck,
+    MockProxy,
+    MockSystemContract,
+    MockExecutionPriceSource
+} from "./ArtemisCallback.t.sol";
 
 contract ArtemisReactiveTest is Test {
     address private constant SYSTEM_ADDR = 0x8888888888888888888888888888888888888888;
@@ -21,6 +28,7 @@ contract ArtemisReactiveTest is Test {
     MockSink internal sink;
     MockEpochDeadline internal epochs;
     MockHookAck internal hookAck;
+    MockExecutionPriceSource internal executionPrice;
     ArtemisReactive internal reactive;
     ArtemisCallback internal callback;
 
@@ -38,10 +46,17 @@ contract ArtemisReactiveTest is Test {
         sink = new MockSink();
         epochs = new MockEpochDeadline();
         hookAck = new MockHookAck();
+        executionPrice = new MockExecutionPriceSource();
+        executionPrice.set(2_000e18, uint64(block.timestamp));
 
         reactive = new ArtemisReactive(ORIGIN_CHAIN, HOOK_ADDR, address(sink), DEST_CHAIN, 1);
         callback = new ArtemisCallback(
-            IPayable(payable(address(proxy))), address(reactive), address(sink), address(epochs), address(hookAck)
+            IPayable(payable(address(proxy))),
+            address(reactive),
+            address(sink),
+            address(epochs),
+            address(hookAck),
+            address(executionPrice)
         );
         reactive.setCallbackRecipient(address(callback));
 
@@ -323,5 +338,12 @@ contract ArtemisReactiveTest is Test {
         vm.prank(SYSTEM_ADDR);
         reactive.react(wrongEpoch);
         assertEq(system.count(), 0);
+    }
+
+    function test_resubscribeSignalTopics() public {
+        reactive.subscribeSignalTopics();
+        vm.prank(address(0xBAD));
+        vm.expectRevert("owner");
+        reactive.subscribeSignalTopics();
     }
 }

@@ -6,11 +6,13 @@ import {IPriceSource} from "../EpochSettlement.sol";
 
 interface IFundingOracleLite {
     function getMarkPrice(PoolId poolId) external view returns (uint256);
+    function getMarketPythPrice(PoolId poolId) external view returns (uint256 price, uint256 publishTime);
 }
 
 /// @notice Adapts the live UniPerp mark price to Artemis settlement's price
-/// interface. The observation timestamp is the block time of the read; the
-/// underlying venue uses an already-published Pyth price.
+/// interface. It requires the venue's configured Pyth market feed to be fresh
+/// and returns its publish time; a local read timestamp is not treated as oracle
+/// freshness.
 contract UniPerpPriceSource is IPriceSource {
     IFundingOracleLite public immutable oracle;
     PoolId public immutable poolId;
@@ -21,6 +23,8 @@ contract UniPerpPriceSource is IPriceSource {
     }
 
     function latestPriceWad() external view returns (uint256 priceWad, uint64 observedAt) {
-        return (oracle.getMarkPrice(poolId), uint64(block.timestamp));
+        (, uint256 publishTime) = oracle.getMarketPythPrice(poolId);
+        if (publishTime == 0 || publishTime > type(uint64).max) revert();
+        return (oracle.getMarkPrice(poolId), uint64(publishTime));
     }
 }

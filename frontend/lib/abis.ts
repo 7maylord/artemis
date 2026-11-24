@@ -308,10 +308,6 @@ export const adapterAbi = [
   },
 ] as const;
 
-export const hedgeTargetEventSignature =
-  "HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64)";
-
-// Events added for the critical-drift path and per-stage evidence.
 export const hookSignalAbi = [
   {
     type: "event",

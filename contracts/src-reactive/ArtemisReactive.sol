@@ -17,6 +17,7 @@ contract ArtemisReactive is AbstractReactive {
     uint64 private constant CALLBACK_GAS_LIMIT = 2_500_000;
 
     uint256 private immutable _originChainId;
+    uint256 private immutable _originChain;
     address private immutable _hook;
     address private immutable _adapter;
     uint256 private immutable _destinationChainId;
@@ -65,6 +66,7 @@ contract ArtemisReactive is AbstractReactive {
     ) payable {
         owner = msg.sender;
         _originChainId = originChainId_;
+        _originChain = originChainId_;
         _hook = hook_;
         _adapter = adapter_;
         _destinationChainId = destinationChainId_;
@@ -85,6 +87,13 @@ contract ArtemisReactive is AbstractReactive {
 
     /// @notice Set after the destination callback is deployed (its constructor
     /// needs this contract's address, so the cycle is broken here).
+    /// @notice Re-register origin subscriptions (used when a signature is added).
+    function subscribeSignalTopics() external {
+        require(msg.sender == owner, "owner");
+        SYSTEM.subscribe(_originChain, _hook, _hedgeTargetTopic, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(_originChain, _hook, LEGACY_HEDGE_TOPIC, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+    }
+
     function setCallbackRecipient(address recipient_) external {
         if (msg.sender != owner) revert Unauthorized();
         _callbackRecipient = recipient_;

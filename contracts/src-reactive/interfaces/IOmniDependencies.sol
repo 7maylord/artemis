@@ -34,3 +34,10 @@ interface IEpochDeadline {
 interface IHookAck {
     function acknowledge(uint64 requestId) external;
 }
+
+/// @notice Destination-chain price used solely to bound venue execution.
+/// @dev This must be the same mark/oracle domain that the hedge venue uses;
+/// origin-pool spot prices are unsuitable for execution limits.
+interface IExecutionPriceSource {
+    function latestPriceWad() external view returns (uint256 priceWad, uint64 observedAt);
+}
