@@ -105,6 +105,9 @@ contract ArtemisCallback is AbstractCallback {
 
         uint64 requestId = _requestWithExecutionPrice(epochId_, targetWad_, collateralDelta_, expiry_);
         if (requestId == 0) {
+            // No venue order exists. Release the hook latch so Cron can request
+            // a new signal after the execution-price source recovers.
+            hook.acknowledge(signalId_);
             emit Skipped("stale execution price");
             return;
         }
@@ -167,6 +170,7 @@ contract ArtemisCallback is AbstractCallback {
         onlyCallbackSender(reactive_)
     {
         sink.reconcile();
+        hook.retryLatestTarget();
         bool closeDue = epochDeadline.epochCloseDue();
         emit ScheduledCheckCompleted(dispatchId_, observedAt_, closeDue, uint64(block.timestamp));
     }

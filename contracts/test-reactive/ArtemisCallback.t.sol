@@ -71,9 +71,14 @@ contract MockEpochDeadline is IEpochDeadline {
 
 contract MockHookAck is IHookAck {
     uint64 public lastAcked;
+    uint256 public retries;
 
     function acknowledge(uint64 requestId_) external override {
         lastAcked = requestId_;
+    }
+
+    function retryLatestTarget() external override {
+        ++retries;
     }
 }
 
@@ -399,6 +404,8 @@ contract ArtemisCallbackTest is Test {
             1e18
         );
         assertEq(sink.nextId(), 1, "stale execution mark must not submit an order");
+        assertEq(hook.lastAcked(), SIGNAL_ID, "failed signal must release the latch");
+        assertFalse(callback.executedSignal(SIGNAL_ID), "failed signal is not executed");
     }
 
     function test_scheduledCheckReconcilesAndReportsCloseDue() public {
@@ -406,6 +413,7 @@ contract ArtemisCallbackTest is Test {
         vm.prank(address(proxy));
         callback.scheduledCheck(reactive, 7, uint64(block.timestamp));
         assertEq(sink.reconciles(), 1);
+        assertEq(hook.retries(), 1, "cron requests a bounded hook retry");
     }
 
     function test_forgedCallbackViaProxyFails() public {

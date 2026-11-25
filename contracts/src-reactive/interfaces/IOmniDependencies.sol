@@ -33,6 +33,7 @@ interface IEpochDeadline {
 /// @notice Narrow hook surface needed to release the signal latch.
 interface IHookAck {
     function acknowledge(uint64 requestId) external;
+    function retryLatestTarget() external;
 }
 
 /// @notice Destination-chain price used solely to bound venue execution.

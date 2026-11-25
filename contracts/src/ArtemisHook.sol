@@ -49,6 +49,7 @@ contract ArtemisHook is BaseHook {
     mapping(uint64 => EpochParams) public epochParams;
 
     uint64 public lastSignalTime;
+    uint64 public lastRetryTime;
     int256 public lastSignaledTarget;
     int256 public latestDesiredTarget;
     bool public requestOutstanding;
@@ -164,6 +165,33 @@ contract ArtemisHook is BaseHook {
         if (!requestOutstanding) revert NoRequestOutstanding();
         requestOutstanding = false;
         emit RequestAcknowledged(requestId);
+    }
+
+    /// @notice Cron recovery after a callback could not obtain a fresh venue
+    /// price. Only the authenticated callback may retry; retrying is bounded so
+    /// a broken oracle cannot create an unbounded callback bill.
+    function retryLatestTarget() external {
+        if (msg.sender != acknowledger) revert Unauthorized();
+        if (!active || requestOutstanding || block.timestamp < lastRetryTime + 300) return;
+        lastRetryTime = uint64(block.timestamp);
+        (uint160 sqrtPriceX96,,,) = stateView.getSlot0(PoolId.wrap(managed.poolId));
+        int256 exposure = ExposureMath.managedEthExposureWad(
+            sqrtPriceX96,
+            managed.tickLower,
+            managed.tickUpper,
+            managed.liquidity,
+            managed.token0IsEth,
+            managed.token0Decimals,
+            managed.token1Decimals
+        );
+        uint256 priceWad = ExposureMath.priceWadFromSqrtPriceX96(
+            sqrtPriceX96, managed.token0IsEth, managed.token0Decimals, managed.token1Decimals
+        );
+        if (priceWad == 0) return;
+        EpochParams memory params = epochParams[epochId];
+        int256 target = -(exposure * int256(params.hedgeRatioBps) / int256(BPS));
+        latestDesiredTarget = target;
+        _emitSignal(nextRequestId++, target, exposure, priceWad, sqrtPriceX96, false);
     }
 
     /// @notice Force a zero target on unwind, ignoring drift band and cooldown.
