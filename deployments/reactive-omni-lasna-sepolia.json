@@ -32,9 +32,10 @@
     "callbackSender": "0xdd552b4db4007d4973adc12a46928ef5bc411c5d"
   },
   "operationalNotes": [
-    "Reactive debt blocks react(); monitor debt and call coverDebt() after funding.",
-    "Origin pool spot is used only for LP exposure evidence; venue execution bounds use the destination price source with fresh publish time.",
-    "Keep the managed v4 pool price away from its minimum tick: a zero priceWad is skipped by the reactive contract."
+    "Reactive debt blocks react(); monitor debt and call coverDebt() after funding. A cron subscription will exhaust a small reserve over time.",
+    "Origin pool spot is used only for LP exposure evidence; venue execution bounds use the destination price source with fresh Pyth publish time.",
+    "Keep the managed v4 pool price away from its minimum tick: a zero priceWad is skipped by the reactive contract.",
+    "The attempt runner clears reactive debt during each wait loop; fund the reactive with several lREACT before a long batch."
   ],
   "verified": {
     "reactive.callbackRecipient": "ArtemisCallback",

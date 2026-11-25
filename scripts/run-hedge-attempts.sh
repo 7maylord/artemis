@@ -19,6 +19,20 @@ if [ ! -f "$OUT" ]; then
   echo "attempt,requestId,originTx,confirmedWad,latchCleared,at" > "$OUT"
 fi
 
+ensure_no_debt() {
+  local debt
+  debt=$(cast call 0x8888888888888888888888888888888888888888 "debt(address)(uint256)" "$REACTIVE" --rpc-url https://lasna-rpc.rnk.dev 2>/dev/null || echo 0x0)
+  if [ "$debt" != "0x0" ] && [ "$debt" != "0" ]; then
+    echo "clearing reactive debt $debt" >&2
+    cast send "$REACTIVE" --value 1ether --rpc-url https://lasna-rpc.rnk.dev --private-key "$PRIVATE_KEY" >/dev/null 2>&1
+    sleep 5
+    cast send "$REACTIVE" "coverDebt()" --rpc-url https://lasna-rpc.rnk.dev --private-key "$PRIVATE_KEY" >/dev/null 2>&1
+    sleep 5
+  fi
+}
+
+REACTIVE=0xdd552b4db4007d4973adc12a46928ef5bc411c5d
+
 wait_for_latch() {
   local deadline=$(( $(date +%s) + 2400 ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
@@ -32,6 +46,7 @@ wait_for_latch() {
 
 attempt() {
   local n=$1
+  ensure_no_debt
   if ! wait_for_latch; then
     echo "attempt $n: latch never cleared" >&2
     return 1
@@ -71,6 +86,7 @@ print(d['transactions'][-1]['hash'])
       echo "attempt $n: done confirmed=$confirmed"
       return 0
     fi
+    ensure_no_debt
     sleep 30
   done
   echo "attempt $n: timed out waiting for callback" >&2
