@@ -96,7 +96,9 @@ contract DeployArtemisScript is Script {
 
     function _deployStrategy() internal {
         underwriter = new UnderwriterVault(usdc, deployer);
-        priceSource = new UniPerpPriceSource(oracle, poolId);
+        priceSource = new UniPerpPriceSource(
+            oracle, poolId, vm.envOr("CHAINLINK_ETH_USD", address(0xd9c93081210dFc33326B2af4C2c11848095E6a9a))
+        );
         vault = new ArtemisVault(usdc, address(adapter), hookAddr, deployer);
         settlement =
             new EpochSettlement(address(vault), address(adapter), address(underwriter), address(priceSource), deployer);

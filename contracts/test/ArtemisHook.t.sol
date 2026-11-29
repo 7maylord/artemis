@@ -283,6 +283,26 @@ contract ArtemisHookTest is Test {
         hook.setController(address(0xBAD));
     }
 
+    function test_oldAcknowledgementCannotReleaseNewSignal() public {
+        _arm();
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        vm.prank(controller);
+        hook.acknowledge(1);
+        vm.prank(controller);
+        hook.armEpoch(2, position, 6500);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        for (uint64 id; id < 4; ++id) {
+            if (id == 2) continue;
+            vm.expectRevert(ArtemisHook.WrongSignal.selector);
+            vm.prank(controller);
+            hook.acknowledge(id);
+            assertTrue(hook.requestOutstanding());
+        }
+        vm.prank(controller);
+        hook.acknowledge(2);
+        assertFalse(hook.requestOutstanding());
+    }
+
     function test_setControllerOnceFromOwner() public {
         address owner = address(this);
         bytes memory args = abi.encode(address(0), address(stateView), owner, owner);

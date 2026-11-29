@@ -14,6 +14,12 @@ import {ExposureMath} from "../libraries/ExposureMath.sol";
 /// reconciliation. It is NOT a UniPerp integration and must not be presented as
 /// live venue evidence.
 contract MockHedgeVenue is IHedgeVenue {
+    bool public automaticMargin;
+
+    /// @dev Optional 1x margin allocation, matching UniPerpVenue's zero-delta API.
+    function setAutomaticMargin(bool enabled) external {
+        automaticMargin = enabled;
+    }
     IERC20 public immutable asset;
     uint8 public immutable collateralDecimals;
 
@@ -107,6 +113,9 @@ contract MockHedgeVenue is IHedgeVenue {
     {
         require(sizeWad > 0, ZeroSize());
         require(priceWad >= minPriceWad, BadPrice());
+        if (automaticMargin && collateral == 0) {
+            collateral = FullMath.mulDiv(sizeWad, priceWad, 10 ** (36 - collateralDecimals)) + 1;
+        }
         uint256 appliedSize = _applied(sizeWad);
         require(appliedSize > 0, ZeroSize());
         uint256 appliedCollateral = collateral == 0 ? 0 : (collateral * appliedSize / sizeWad);

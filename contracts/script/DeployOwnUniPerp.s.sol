@@ -22,6 +22,7 @@ import {PerpsRouter} from "@uniperp/PerpsRouter.sol";
 import {LiquidationEngine} from "@uniperp/LiquidationEngine.sol";
 import {OpenMockUSDC} from "../src/uniperp/OpenMockUSDC.sol";
 import {OpenMockVETH} from "../src/uniperp/OpenMockVETH.sol";
+import {ChainlinkPriceAdapter} from "../src/uniperp/ChainlinkPriceAdapter.sol";
 
 /// @notice Deploy an Artemis-owned UniPerp instance to Unichain Sepolia with
 /// permissionless-mint test tokens and complete market setup in one run.
@@ -32,11 +33,12 @@ contract DeployOwnUniPerpScript is Script {
 
     address private constant CREATE2_DEPLOYER = 0x4e59b44847b379578588920cA78FbF26c0B4956C;
     address private constant POOL_MANAGER = 0x00B036B58a818B1BC34d502D3fE730Db729e62AC;
-    address private constant PYTH = 0x2880aB155794e7179c9eE2e38200202908C17B43;
-    bytes32 private constant ETH_USD_FEED = 0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace;
+    address private constant CHAINLINK_ETH_USD = 0xd9c93081210dFc33326B2af4C2c11848095E6a9a;
     // sqrt(2000 USDC/ETH in raw 6dp/18dp units) * 2^96 -> ~$2000 starting price.
     uint160 private constant START_SQRT_PRICE = 3_543_191_142_285_914_205_922_034;
     uint256 private constant INITIAL_INSURANCE = 50_000e6;
+    // Testnet-only tolerance for the Unichain Sepolia Chainlink feed cadence.
+    uint256 private constant CHAINLINK_MAX_AGE = 24 hours;
 
     OpenMockUSDC internal usdc;
     OpenMockVETH internal veth;
@@ -50,6 +52,7 @@ contract DeployOwnUniPerpScript is Script {
     PerpsHook internal hook;
     PerpsRouter internal router;
     LiquidationEngine internal liquidations;
+    ChainlinkPriceAdapter internal priceAdapter;
     address internal deployer;
     bytes32 internal marketId;
     bytes32 internal hookSalt;
@@ -77,7 +80,7 @@ contract DeployOwnUniPerpScript is Script {
         veth = new OpenMockVETH();
         margin = new MarginAccount(address(usdc));
         insurance = new InsuranceFund(address(usdc));
-        oracle = new FundingOracle(PYTH);
+        oracle = new FundingOracle(address(1));
     }
 
     function _deployHook() internal {
@@ -142,8 +145,9 @@ contract DeployOwnUniPerpScript is Script {
         IPoolManager(POOL_MANAGER).initialize(key, START_SQRT_PRICE);
         PoolId poolId = key.toId();
         marketId = PoolId.unwrap(poolId);
-        oracle.addMarket(poolId, address(hook), ETH_USD_FEED);
-        oracle.addPythPriceSource(poolId, ETH_USD_FEED, 1e18, 60);
+        oracle.addMarket(poolId, address(hook), bytes32(0));
+        priceAdapter = new ChainlinkPriceAdapter(CHAINLINK_ETH_USD, CHAINLINK_MAX_AGE);
+        oracle.addPriceSource(poolId, address(priceAdapter), 1e18, CHAINLINK_MAX_AGE);
         factory.addMarket(marketId, address(veth), address(usdc), address(hook));
         marketManager.addMarket(marketId, address(veth), address(usdc), address(hook));
     }
@@ -160,6 +164,7 @@ contract DeployOwnUniPerpScript is Script {
         console.log("MarginAccount", address(margin));
         console.log("InsuranceFund", address(insurance));
         console.log("FundingOracle", address(oracle));
+        console.log("ChainlinkPriceAdapter", address(priceAdapter));
         console.log("PositionFactory", address(factory));
         console.log("PositionNFT", address(nft));
         console.log("MarketManager", address(marketManager));

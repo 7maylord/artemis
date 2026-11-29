@@ -2,6 +2,7 @@
 pragma solidity ^0.8.29;
 
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
+import {HedgeOrder, OrderStatus} from "../src/types/ArtemisTypes.sol";
 import {AbstractCallback} from "@reactive/src/base/AbstractCallback.sol";
 import {IHedgeRequestSink, IEpochDeadline, IHookAck, IExecutionPriceSource} from "./interfaces/IOmniDependencies.sol";
 
@@ -11,7 +12,9 @@ import {IHedgeRequestSink, IEpochDeadline, IHookAck, IExecutionPriceSource} from
 /// contract as the injected first argument, then drives the adapter and hook.
 contract ArtemisCallback is AbstractCallback {
     uint256 public constant MAX_OBSERVATION_AGE = 86_400; // allow cross-chain delivery latency
-    uint64 public constant MAX_EXECUTION_PRICE_AGE = 90;
+    /// @dev Lasna/Unichain Sepolia feeds can update on multi-hour testnet cadence.
+    /// Mainnet deployment must use a separately reviewed tighter build/configuration.
+    uint64 public constant MAX_EXECUTION_PRICE_AGE = 24 hours;
 
     IHedgeRequestSink public immutable sink;
     IEpochDeadline public immutable epochDeadline;
@@ -27,6 +30,38 @@ contract ArtemisCallback is AbstractCallback {
     mapping(uint64 => uint256) public signalExposureWad;
     mapping(uint64 => uint256) public unhedgedAtSignal;
     uint64 public lastEpoch;
+
+    error InvalidSettlement();
+    error InvalidMigration();
+
+    event RequestImported(address indexed previous, uint64 indexed requestId, uint64 indexed signalId);
+
+    /// @notice Copy an outstanding request's correlation before switching wiring.
+    /// The owner must quiesce the old callback during the migration rehearsal.
+    function importRequest(ArtemisCallback previous, uint64 requestId) external {
+        if (msg.sender != owner) revert InvalidMigration();
+        if (
+            address(previous) == address(this) || address(previous.sink()) != address(sink)
+                || address(previous.hook()) != address(hook)
+                || address(previous.epochDeadline()) != address(epochDeadline)
+        ) revert InvalidMigration();
+        uint64 signalId = previous.signalByRequest(requestId);
+        HedgeOrder memory order = sink.getOrder(requestId);
+        if (
+            requestId == 0 || signalId == 0 || order.requestId != requestId
+                || order.epochId != epochDeadline.currentEpochId() || previous.settledRequest(requestId)
+                || previous.requestBySignal(signalId) != requestId || !previous.executedSignal(signalId)
+                || signalByRequest[requestId] != 0 || executedSignal[signalId]
+        ) revert InvalidMigration();
+        executedSignal[signalId] = true;
+        requestBySignal[signalId] = requestId;
+        signalByRequest[requestId] = signalId;
+        criticalByRequest[requestId] = previous.criticalByRequest(requestId);
+        signalExposureWad[requestId] = previous.signalExposureWad(requestId);
+        unhedgedAtSignal[requestId] = previous.unhedgedAtSignal(requestId);
+        lastEpoch = order.epochId;
+        emit RequestImported(address(previous), requestId, signalId);
+    }
 
     event HedgeDispatched(
         uint64 indexed epochId,
@@ -143,12 +178,19 @@ contract ArtemisCallback is AbstractCallback {
             emit Skipped("duplicate settlement");
             return;
         }
-        settledRequest[requestId_] = true;
-        if (expired_) {
-            sink.expire(requestId_);
-        } else {
-            sink.fulfill(requestId_);
+        if (signalByRequest[requestId_] == 0) revert InvalidSettlement();
+        HedgeOrder memory order = sink.getOrder(requestId_);
+        OrderStatus expected = expired_ ? OrderStatus.Expired : OrderStatus.Confirmed;
+        if (requestId_ == 0 || order.requestId != requestId_) revert InvalidSettlement();
+        // Confirmation/expiry events are emitted after the adapter has already
+        // transitioned. Only a pending order needs the transition performed here.
+        if (order.status == OrderStatus.Pending) {
+            if (expired_) sink.expire(requestId_);
+            else sink.fulfill(requestId_);
+            order = sink.getOrder(requestId_);
         }
+        if (order.status != expected) revert InvalidSettlement();
+        settledRequest[requestId_] = true;
         uint64 signalId = signalByRequest[requestId_];
         if (signalId != 0) hook.acknowledge(signalId);
         int256 confirmed = sink.confirmedExposureWad();
@@ -169,7 +211,14 @@ contract ArtemisCallback is AbstractCallback {
         onlyServiceProvider
         onlyCallbackSender(reactive_)
     {
-        sink.reconcile();
+        uint64 pending = sink.pendingRequestId();
+        if (pending != 0) {
+            HedgeOrder memory order = sink.getOrder(pending);
+            if (block.timestamp > order.expiry) sink.expire(pending);
+            else sink.fulfill(pending);
+        } else {
+            sink.reconcile();
+        }
         hook.retryLatestTarget();
         bool closeDue = epochDeadline.epochCloseDue();
         emit ScheduledCheckCompleted(dispatchId_, observedAt_, closeDue, uint64(block.timestamp));

@@ -77,6 +77,7 @@ contract ArtemisHook is BaseHook {
     error Unauthorized();
     error BadParams();
     error NoRequestOutstanding();
+    error WrongSignal();
 
     modifier onlyController() {
         if (msg.sender != controller) revert Unauthorized();
@@ -163,6 +164,7 @@ contract ArtemisHook is BaseHook {
     function acknowledge(uint64 requestId) external {
         if (msg.sender != controller && msg.sender != acknowledger) revert Unauthorized();
         if (!requestOutstanding) revert NoRequestOutstanding();
+        if (requestId != nextRequestId - 1) revert WrongSignal();
         requestOutstanding = false;
         emit RequestAcknowledged(requestId);
     }

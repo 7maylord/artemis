@@ -6,25 +6,29 @@ import {IPriceSource} from "../EpochSettlement.sol";
 
 interface IFundingOracleLite {
     function getMarkPrice(PoolId poolId) external view returns (uint256);
-    function getMarketPythPrice(PoolId poolId) external view returns (uint256 price, uint256 publishTime);
+}
+
+interface IChainlinkFeed {
+    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
 }
 
 /// @notice Adapts the live UniPerp mark price to Artemis settlement's price
-/// interface. It requires the venue's configured Pyth market feed to be fresh
-/// and returns its publish time; a local read timestamp is not treated as oracle
-/// freshness.
+/// interface. Returns the configured Chainlink feed's update time; callers
+/// enforce freshness rather than treating a local read timestamp as fresh data.
 contract UniPerpPriceSource is IPriceSource {
     IFundingOracleLite public immutable oracle;
     PoolId public immutable poolId;
+    IChainlinkFeed public immutable feed;
 
-    constructor(address oracle_, bytes32 poolId_) {
+    constructor(address oracle_, bytes32 poolId_, address feed_) {
         oracle = IFundingOracleLite(oracle_);
         poolId = PoolId.wrap(poolId_);
+        feed = IChainlinkFeed(feed_);
     }
 
     function latestPriceWad() external view returns (uint256 priceWad, uint64 observedAt) {
-        (, uint256 publishTime) = oracle.getMarketPythPrice(poolId);
-        if (publishTime == 0 || publishTime > type(uint64).max) revert();
-        return (oracle.getMarkPrice(poolId), uint64(publishTime));
+        (,,, uint256 updatedAt,) = feed.latestRoundData();
+        if (updatedAt == 0 || updatedAt > type(uint64).max) revert();
+        return (oracle.getMarkPrice(poolId), uint64(updatedAt));
     }
 }

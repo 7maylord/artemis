@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.29;
 
+import {HedgeOrder} from "../../src/types/ArtemisTypes.sol";
+
 /// @notice Narrow destination-side surface of the Artemis hedge adapter.
 /// @dev Declared here so the Omni contracts compile independently of the v4
 /// contracts (which are pinned to Solidity 0.8.26).
 interface IHedgeRequestSink {
+    function pendingRequestId() external view returns (uint64);
+    function getOrder(uint64 requestId) external view returns (HedgeOrder memory);
+
     function requestExposure(
         uint64 epochId,
         int256 targetWad,

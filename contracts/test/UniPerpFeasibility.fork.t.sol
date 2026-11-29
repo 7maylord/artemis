@@ -9,6 +9,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
 import {UniPerpVenue} from "../src/UniPerpVenue.sol";
 import {UniPerpHedgeAdapter} from "../src/UniPerpHedgeAdapter.sol";
+import {UniPerpPriceSource} from "../src/uniperp/UniPerpPriceSource.sol";
 
 interface IMockUSDC {
     function mint(address to, uint256 amount) external;
@@ -16,6 +17,7 @@ interface IMockUSDC {
 
 interface IFundingOracle {
     function getMarkPrice(PoolId poolId) external view returns (uint256);
+    function getMarketPythPrice(PoolId poolId) external view returns (uint256 price, uint256 publishTime);
 
     function updateFunding(PoolId poolId) external;
 }
@@ -25,7 +27,9 @@ interface IFundingOracle {
 /// state. Set RUN_UNIPERP_FORK_TEST=true to run; skipped by default.
 contract UniPerpFeasibilityForkTest is Test {
     address private constant USDC_OWNER = 0xcFE743EA353d4d3D2c20C41C7d878B2cbA66DA0a;
-    uint256 private constant LEVERAGE = 2e18;
+    // Match DeployArtemis: a 2x test position can fall below the venue's
+    // minimum margin even when the deployed 1x strategy is valid.
+    uint256 private constant LEVERAGE = 1e18;
 
     struct Deployment {
         address router;
@@ -82,7 +86,13 @@ contract UniPerpFeasibilityForkTest is Test {
         PoolId poolId = PoolIdLibrary.toId(key);
         uint256 mark = IFundingOracle(d.oracle).getMarkPrice(poolId);
         require(mark > 0, "no mark price");
+        address feed = vm.envAddress("CHAINLINK_ETH_USD");
+        UniPerpPriceSource priceSource = new UniPerpPriceSource(d.oracle, PoolId.unwrap(poolId), feed);
+        (uint256 executionPrice, uint64 publishTime) = priceSource.latestPriceWad();
+        require(executionPrice == mark && publishTime > 0 && publishTime <= block.timestamp, "invalid execution price");
+        require(block.timestamp - publishTime <= 24 hours, "Chainlink price too old for testnet callback");
         emit log_named_uint("mark price (WAD)", mark);
+        emit log_named_uint("Chainlink-backed execution price (WAD)", executionPrice);
 
         // Wire: venue initially owned/controlled by this test, then handed to adapter.
         UniPerpVenue venue = new UniPerpVenue(
@@ -101,7 +111,7 @@ contract UniPerpFeasibilityForkTest is Test {
         emit log_named_int("confirmed after open", adapter.confirmedExposureWad());
         require(adapter.confirmedExposureWad() < 0, "short not confirmed");
 
-        // Permissionless funding update with already-published Pyth data.
+        // Permissionless funding update using the configured on-chain sources.
         IFundingOracle(d.oracle).updateFunding(poolId);
         emit log("permissionless funding update succeeded");
 

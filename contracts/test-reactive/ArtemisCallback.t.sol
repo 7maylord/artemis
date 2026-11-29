@@ -2,6 +2,7 @@
 pragma solidity ^0.8.29;
 
 import {Test} from "forge-std/Test.sol";
+import {HedgeOrder, OrderStatus} from "../src/types/ArtemisTypes.sol";
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {ArtemisCallback} from "../src-reactive/ArtemisCallback.sol";
 import {
@@ -12,6 +13,12 @@ import {
 } from "../src-reactive/interfaces/IOmniDependencies.sol";
 
 contract MockSink is IHedgeRequestSink {
+    uint64 public pendingRequestId;
+    mapping(uint64 => HedgeOrder) internal orders;
+
+    function getOrder(uint64 id) external view returns (HedgeOrder memory) {
+        return orders[id];
+    }
     uint64 public nextId = 1;
     uint64 public lastRequestId;
     uint64 public fulfilledId;
@@ -28,14 +35,20 @@ contract MockSink is IHedgeRequestSink {
         lastTarget = targetWad_;
         lastExecutionPrice = ethPriceWad_;
         lastRequestId = nextId++;
+        orders[lastRequestId].requestId = lastRequestId;
+        orders[lastRequestId].status = OrderStatus.Pending;
         return lastRequestId;
     }
 
     function fulfill(uint64 requestId_) external override {
+        require(orders[requestId_].status == OrderStatus.Pending, "NotPending");
+        orders[requestId_].status = OrderStatus.Confirmed;
         fulfilledId = requestId_;
     }
 
     function expire(uint64 requestId_) external override {
+        require(orders[requestId_].status == OrderStatus.Pending, "NotPending");
+        orders[requestId_].status = OrderStatus.Expired;
         expiredId = requestId_;
     }
 
@@ -85,14 +98,20 @@ contract MockHookAck is IHookAck {
 contract MockExecutionPriceSource is IExecutionPriceSource {
     uint256 public priceWad = 2_000e18;
     uint64 public observedAt;
+    bool public shouldRevert;
 
     function latestPriceWad() external view returns (uint256, uint64) {
+        if (shouldRevert) revert("unavailable");
         return (priceWad, observedAt);
     }
 
     function set(uint256 priceWad_, uint64 observedAt_) external {
         priceWad = priceWad_;
         observedAt = observedAt_;
+    }
+
+    function setRevert(bool value) external {
+        shouldRevert = value;
     }
 }
 
@@ -406,6 +425,27 @@ contract ArtemisCallbackTest is Test {
         assertEq(sink.nextId(), 1, "stale execution mark must not submit an order");
         assertEq(hook.lastAcked(), SIGNAL_ID, "failed signal must release the latch");
         assertFalse(callback.executedSignal(SIGNAL_ID), "failed signal is not executed");
+    }
+
+    function test_revertingExecutionPriceReleasesLatchWithoutSubmitting() public {
+        executionPrice.setRevert(true);
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            1_917e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        assertEq(sink.nextId(), 1, "unavailable price must not submit an order");
+        assertEq(hook.lastAcked(), SIGNAL_ID, "unavailable price must release the latch");
     }
 
     function test_scheduledCheckReconcilesAndReportsCloseDue() public {
