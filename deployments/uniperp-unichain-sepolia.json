@@ -34,7 +34,7 @@
     "poolId": "computed on-chain via PoolIdLibrary.toId; do not use the stale poolId strings in upstream deployments.json",
     "markPriceSource": "FundingOracle.getMarkPrice(poolId)",
     "markPriceDecimals": 18,
-    "fundingUpdate": "FundingOracle.updateFunding(poolId) is permissionless; no paid Pyth payload needed on the tested path"
+    "fundingUpdate": "FundingOracle.updateFunding(poolId) is permissionless; no external price-update payload is needed on the tested path"
   },
   "positionSemantics": {
     "idType": "uint256 ERC-721 token ID",

@@ -4,6 +4,10 @@ One row per hedge attempt. "Live" means real testnet transactions through the
 self-deployed UniPerp venue with mock assets; "fork" means a Foundry simulation
 and is never counted as live evidence.
 
+> Historical only: Attempt 001 belongs to the superseded pre-November 27 stack.
+> The current addresses are in the deployment manifests and require a new full-loop
+> proof after a fresh Chainlink-backed price observation and epoch arm.
+
 | Field | Attempt 001 |
 | --- | --- |
 | Mode | live (testnet, mock assets) |
@@ -48,8 +52,8 @@ and is never counted as live evidence.
 - **Callback gas is measured, not guessed.** `executeHedge` estimates at ~978k
   gas; the proxy withholds 80k (`_extraGas`) + 50k (`_maxChargeGas`), so the
   configured limit is 2.5M. Failed callbacks are still charged.
-- The mark price on this venue derives from already-published Pyth data; no
-  operator-only keeper or paid payload was used for this attempt.
+- The current venue mark price derives from Chainlink data on-chain. It needs no
+  operator-only keeper, API key, or paid update payload.
 
 ## Reproducing an attempt
 

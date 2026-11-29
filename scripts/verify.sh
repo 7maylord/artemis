@@ -7,6 +7,7 @@ cd "$SCRIPT_DIR/../contracts"
 echo "== v4 contracts (solc 0.8.26) =="
 forge build
 forge fmt --check
+FOUNDRY_PROFILE=reactive forge build
 forge test
 
 echo "== Reactive Omni contracts (solc 0.8.29) =="
@@ -23,9 +24,9 @@ pnpm build
 pnpm test:e2e
 cd "$SCRIPT_DIR/../contracts"
 
-if [ "${RUN_UNIPERP_FORK_TEST:-false}" = "true" ]; then
+if [ "${RUN_UNIPERP_FORK_TEST:-false}" = "true" ] || [ "${RELEASE_GATE:-false}" = "true" ]; then
   echo "== UniPerp live-fork simulation (NOT live evidence) =="
-  forge test --match-contract UniPerpFeasibilityForkTest -vv
+  bash "$SCRIPT_DIR/verify-current-venue.sh"
 else
   echo "== fork test skipped (set RUN_UNIPERP_FORK_TEST=true to run) =="
 fi

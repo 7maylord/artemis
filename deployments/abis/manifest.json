@@ -7,20 +7,22 @@
     "UnderwriterVault",
     "EpochSettlement",
     "UniPerpPriceSource",
+    "ChainlinkPriceAdapter",
     "ArtemisReactive",
     "ArtemisCallback"
   ],
   "liveContracts": {
-    "UniPerpVenue": "0xcdec0ee8453de24ed927297bb25b577c82e37d45",
-    "UniPerpHedgeAdapter": "0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc",
-    "ArtemisHook": "0x92A90943bD4f19005454153BCDC808620c2D4040",
-    "ArtemisVault": "0x30c693bc41b07c50965821089958938e93f34958",
-    "UnderwriterVault": "0x43E300Ee9F73aE6fAA821c6f36Dc96b5BDcECCe8",
-    "UniPerpPriceSource": "0x71d366b7218d69043775c212df716927a8e37680",
-    "EpochSettlement": "0x8F668D1fDd38694880da36B0A7924352a107b8b9"
+    "UniPerpVenue": "0xa0Cee2ae27e944Fe4D7fbDeC01E0bef55F5E7b68",
+    "UniPerpHedgeAdapter": "0xbA48e32c771590143d9E46E86a92e3396b2f2C61",
+    "ArtemisHook": "0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040",
+    "ArtemisVault": "0x3867317b236d8162Eaf5f731208f544549B20920",
+    "UnderwriterVault": "0xAC061839e7660b843B83836156146B01942d2B50",
+    "UniPerpPriceSource": "0xb99cA4BC0AA34850D4184F5E0122b49f406402C6",
+    "EpochSettlement": "0x8a1665889D026914Ec1aA9b1E6Cf481A15446625",
+    "ChainlinkPriceAdapter": "0xE19318B9c70D568c42EB47730A412439B0b45195"
   },
   "reactive": {
-    "reactive": "0x38977CF2979F5040b5Cc660812E1fAF802E15ADc",
-    "callback": "0x22847d2009eC639F821f59C6B4dc8F3171a77AF4"
+    "reactive": "0xa451F452055351dE4745619414FDA08f1175C3a6",
+    "callback": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92"
   }
 }

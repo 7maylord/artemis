@@ -48,6 +48,10 @@ current state; it does not substitute placeholder data.
 - Oracle payloads are never fetched or signed by this UI for unattended work.
   Automation is external (Reactive + venue services).
 
+The deployed design uses Chainlink's on-chain ETH/USD feed for the venue and
+Artemis execution-price freshness. It needs no API key, relayer, or price-update
+transaction.
+
 See `../docs/fork-demo.md` for live-testnet vs fork demo modes.
 
 ## Checks

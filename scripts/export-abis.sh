@@ -19,6 +19,7 @@ CONTRACTS=(
   "UnderwriterVault:UnderwriterVault.sol:out"
   "EpochSettlement:EpochSettlement.sol:out"
   "UniPerpPriceSource:UniPerpPriceSource.sol:out"
+  "ChainlinkPriceAdapter:ChainlinkPriceAdapter.sol:out"
   "ArtemisReactive:ArtemisReactive.sol:out-reactive"
   "ArtemisCallback:ArtemisCallback.sol:out-reactive"
 )

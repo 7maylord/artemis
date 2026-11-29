@@ -1,22 +1,34 @@
 {
-  "_source": "Verified live stack after Omni execution-price fix, 2026-11-24",
-  "_superseded": "Earlier manifests in this path were assembled from mixed redeploys. Use only the addresses below.",
+  "_source": "Final Chainlink-backed Artemis testnet stack, deployed and fully wired on 2026-11-28.",
+  "_superseded": "All earlier Artemis strategy addresses are superseded. Use only the addresses below.",
   "chainId": 1301,
   "rpcUrl": "https://sepolia.unichain.org",
   "explorer": "https://sepolia.uniscan.xyz",
   "deployer": "0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d",
   "venue": "uniperp-artemis-owned-unichain-sepolia.json",
   "contracts": {
-    "UniPerpVenue": "0xcdEc0eE8453DE24Ed927297bb25B577C82E37D45",
-    "UniPerpHedgeAdapter": "0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc",
-    "ArtemisHook": "0x92A90943bD4f19005454153BCDC808620c2D4040",
-    "ArtemisVault": "0x30c693BC41b07C50965821089958938E93f34958",
-    "UnderwriterVault": "0x6e81fB579De100A4b4A4b68B4d5867eEd91833b4",
-    "UniPerpPriceSource": "0x28f572359b19102c64ad5ba6004a7f94e2adf2c9",
-    "EpochSettlement": "0x8F668d1fDd38694880dA36B0a7924352A107b8b9"
+    "UniPerpVenue": "0xa0Cee2ae27e944Fe4D7fbDeC01E0bef55F5E7b68",
+    "UniPerpHedgeAdapter": "0xbA48e32c771590143d9E46E86a92e3396b2f2C61",
+    "ArtemisHook": "0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040",
+    "ArtemisVault": "0x3867317b236d8162Eaf5f731208f544549B20920",
+    "UnderwriterVault": "0xAC061839e7660b843B83836156146B01942d2B50",
+    "UniPerpPriceSource": "0xb99cA4BC0AA34850D4184F5E0122b49f406402C6",
+    "EpochSettlement": "0x8a1665889D026914Ec1aA9b1E6Cf481A15446625",
+    "ChainlinkPriceAdapter": "0xE19318B9c70D568c42EB47730A412439B0b45195"
+  },
+  "deploymentTransactions": {
+    "UniPerpVenue": "0x527b3215d59a78be53dbbb9c2e6d6eb89457e594aa8a3aae552bb2255dad3f5b",
+    "UniPerpHedgeAdapter": "0x4a205ecd63faf060b3e1d3b2b6e7d16ea40346c8fa5520a88565bfa53558a2cc",
+    "ArtemisHook": "0x50f9ef3d49a23f98f754ac835699640e6e9422b7e1ce1d9da53a8e18026fedb1",
+    "UniPerpPriceSource": "0xece3535edb44a4382a8ac7139053a4f8dd7c04c459adb43a33f9605b23eb4baf",
+    "ArtemisVault": "0x0857608bbf216a960f892e66ac45100a9d582f3ca192253bb7cfe4d32acc9391",
+    "EpochSettlement": "0x38e349c7a9cbcd19bf433e9dcf2fface83139a34036b308841c87a908d191199",
+    "ChainlinkPriceAdapter": "0x0871af5cbbbae0a98e92c867e9674acf9f7463414e17d47f0b9e773c355b8665",
+    "adapterController": "0x5ff3a9391590ddf2f845e7131af683ce9a6b6eb23bfb9cf1614686905e7830c7",
+    "hookAcknowledger": "0xc774db1dee3cab2a08d0099b8ab60a6b56bdd1783fc60b2e3c018071812514f1"
   },
   "armedPool": {
-    "poolId": "0x5b23217e3ed1ebd48cd0e99fbfa7f7d16bbca628b6275b91c563a1ec1e2a9b87",
+    "poolId": "0x0f0287670fd2a914aaeebb8351a6219ec3aef997a3794be76e9d64ca3a6c5098",
     "epoch": 1,
     "state": "Active"
   },
@@ -28,5 +40,9 @@
     "hook.acknowledger": "ArtemisCallback",
     "underwriter.settlement": "EpochSettlement"
   },
-  "note": "Testnet deployment against the self-deployed UniPerp venue with mock assets. Not mainnet."
+  "verifiedCallbackWiring": {
+    "adapter.controller": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
+    "hook.acknowledger": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92"
+  },
+  "note": "Testnet deployment against a self-deployed UniPerp venue with mock assets. Chainlink freshness is explicitly 24 hours for this testnet only; mainnet requires a separately reviewed tighter bound."
 }

@@ -1,43 +1,42 @@
 {
-  "_source": "Artemis-owned deployment via contracts/script/DeployOwnUniPerp.s.sol; upstream uniiPERP/uniperp @ 4bfe71b (MIT, Copyright (c) 2023 saucepoint)",
+  "_source": "Final Artemis-owned Chainlink deployment via contracts/script/DeployOwnUniPerp.s.sol on 2026-11-28; upstream uniiPERP/uniperp @ 4bfe71b (MIT, Copyright (c) 2023 saucepoint)",
   "_warning": "Self-deployed test venue on testnet with permissionless-mint mock assets. Label as such in any evidence. Not the canonical UniPerp deployment and not mainnet.",
   "chainId": 1301,
   "rpcUrl": "https://sepolia.unichain.org",
   "explorer": "https://sepolia.uniscan.xyz",
   "deployer": "0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d",
-  "firstDeploymentBlock": 68269277,
-  "firstDeploymentTx": "0x0a2314cad5f17ac080212d450e0a2f2862badf4bf920d99d03d2763d8165a369",
+  "firstDeploymentTx": "0x50b825d53e4cd1fa6216150d5ce6be3faf11123ab6919a76787ad7ce6536c4f7",
   "tokens": {
     "USDC": {
-      "address": "0xf8462DD6FE30589dAedbDb12BF7217Fdc9E3ab2A",
+      "address": "0xFc5699215c669d859B7BCF384e10adf8A17081dE",
       "decimals": 6,
       "note": "OpenMockUSDC: mint(address,uint256) is permissionless, no access control. Test asset only."
     },
     "VETH": {
-      "address": "0xdcAd467D68c2FCc4726dd48570dBE1A87153B1DE",
+      "address": "0x147BdC1d58f5FF4E48Dd3B178bDc3A7223Fe573b",
       "decimals": 18,
       "note": "OpenMockVETH: mint(address,uint256) is permissionless, no access control. Test asset only."
     }
   },
   "core": {
-    "MarginAccount": "0x2C7DeD967744fE02865a464EAA708e57b460af50",
-    "InsuranceFund": "0xe9b46475c21dE1CfF7C21f148A1ED453E9869860",
-    "FundingOracle": "0x0Ba755f3376aAc709b5DAeDF997019F69F5D2c9E",
-    "PositionFactory": "0x549452b6dA8dD9B4Ffed15aC135a52a15CA346bf",
-    "PositionNFT": "0xF5759f1eAEE300E1D7543103d52125560c7c0bB2",
-    "MarketManager": "0xEaB0359B87FE45d0a354d539535f0447e5B13a26",
-    "PositionManager": "0xB58B8A58bc1Eb4C7fa1A2F50E49d363fE6014d8e",
-    "PerpsHook": "0xDB240e39516A7Dc24C8eB78014cbd7B2c8f89aC8",
-    "PerpsRouter": "0xaAe00caB6cEE1FDD883E98dDc86F9B9fdf1483d9",
-    "LiquidationEngine": "0x859403119c50EDF51D9DBeA5e80eA3b3956d8604"
+    "MarginAccount": "0x4AA9d72a0F2d58087Bac7CA4AAde78E64981218f",
+    "InsuranceFund": "0xd60De9f9a1f6ceb669202C3997e78F9Cc11AF565",
+    "FundingOracle": "0xAF0879b0E2C1Ac55a7A0404d43B53B21226FBE5d",
+    "ChainlinkPriceAdapter": "0xE19318B9c70D568c42EB47730A412439B0b45195",
+    "PositionFactory": "0x173320f42eE1782DFa815682881Afd6ed7fcEB35",
+    "PositionNFT": "0x2ba6C7B6178670B60200D8c68783d472Cc84B469",
+    "MarketManager": "0x594Af20e8699737f3a50257657efa794e3F6bC11",
+    "PositionManager": "0x57FB3dFd341Ae391937C38893aAD9cfac0B12503",
+    "PerpsHook": "0x2b20611DaaC70e5fEC7D07F36CFd120C50781Ac8",
+    "PerpsRouter": "0x564618e84A3A79ce3Fa630B338c13B500D75dD1F",
+    "LiquidationEngine": "0xB7920634aF86E5eAa0a19f1a6F158DCf657d8d85"
   },
   "market": {
-    "poolId": "0xe3c55e0cb8d14c08bf34b288ded631d8d6e31a5e9c36cc2c66b05976281c2bae",
-    "hookSalt": "0x0000000000000000000000000000000000000000000000000000000000006f48",
+    "poolId": "0x3c507c9cb887d7c62bba98fe8d3bdfaafd80ba4977d4f72235898ba7cd2776f8",
     "hookFlags": 6856,
     "markPriceWad": "2000000000000000000000",
-    "pythContract": "0x2880aB155794e7179c9eE2e38200202908C17B43",
-    "ethUsdFeedId": "0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace",
+    "chainlinkEthUsdFeed": "0xd9c93081210dFc33326B2af4C2c11848095E6a9a",
+    "chainlinkMaxAgeSeconds": 86400,
     "insuranceFundUsdc": "50000000000"
   },
   "postDeployFix": {

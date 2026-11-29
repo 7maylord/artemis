@@ -11,9 +11,27 @@
         "name": "poolId_",
         "type": "bytes32",
         "internalType": "bytes32"
+      },
+      {
+        "name": "feed_",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "feed",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IChainlinkFeed"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",

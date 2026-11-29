@@ -1,10 +1,10 @@
 {
-  "_source": "Verified live Omni deployment after execution-price fix, 2026-11-24",
+  "_source": "Final Chainlink-backed Omni deployment and verified wiring, 2026-11-28",
   "origin": {
     "chain": "Unichain Sepolia",
     "chainId": 1301,
-    "hook": "0x92A90943bD4f19005454153BCDC808620c2D4040",
-    "adapter": "0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc"
+    "hook": "0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040",
+    "adapter": "0xbA48e32c771590143d9E46E86a92e3396b2f2C61"
   },
   "automation": {
     "chain": "Reactive Lasna",
@@ -12,7 +12,9 @@
     "rpc": "https://lasna-rpc.rnk.dev",
     "systemContract": "0x8888888888888888888888888888888888888888",
     "legacyCronContract": "0x0000000000000000000000000000000000fffFfF",
-    "artemisReactive": "0xdd552b4db4007d4973adc12a46928ef5bc411c5d",
+    "artemisReactive": "0xa451F452055351dE4745619414FDA08f1175C3a6",
+    "deploymentTransaction": "0xbdbb64a36005c69eceee20b17328488eb2222f96f26bad1f442a06800d4023a8",
+    "callbackRecipientTransaction": "0xa443d1d2514b2f63af266b9af13064e239aa744303b0de89b126e15ac76a7ea0",
     "reactiveFundingLReact": "5.0",
     "subscriptions": [
       "HedgeTargetSet (current and legacy signatures) from ArtemisHook",
@@ -24,23 +26,30 @@
   "destination": {
     "chain": "Unichain Sepolia",
     "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
-    "artemisCallback": "0xFBA189e8974Deaa560355276F92ba604994e6389",
+    "artemisCallback": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
+    "deploymentTransaction": "0x25544c1a2304408cf6ce61b218355b5f0143aaf2a5e7e73560038fea20808fe1",
     "callbackFundingEth": "0.01",
     "callbackGasLimit": 2500000,
-    "executionPriceSource": "0x28f572359b19102c64ad5ba6004a7f94e2adf2c9",
-    "maxExecutionPriceAgeSeconds": 90,
-    "callbackSender": "0xdd552b4db4007d4973adc12a46928ef5bc411c5d"
+    "executionPriceSource": "0xb99cA4BC0AA34850D4184F5E0122b49f406402C6",
+    "maxExecutionPriceAgeSeconds": 86400,
+    "callbackSender": "0xa451F452055351dE4745619414FDA08f1175C3a6"
   },
   "operationalNotes": [
     "Reactive debt blocks react(); monitor debt and call coverDebt() after funding. A cron subscription will exhaust a small reserve over time.",
-    "Origin pool spot is used only for LP exposure evidence; venue execution bounds use the destination price source with fresh Pyth publish time.",
+    "Origin pool spot is used only for LP exposure evidence; venue execution bounds use the destination Chainlink-backed price source.",
     "Keep the managed v4 pool price away from its minimum tick: a zero priceWad is skipped by the reactive contract.",
-    "The attempt runner clears reactive debt during each wait loop; fund the reactive with several lREACT before a long batch."
+    "The attempt runner clears reactive debt during each wait loop; fund the reactive with several lREACT before a long batch.",
+    "The Chainlink price source is fully on-chain: it requires no API key, relayer, payload fetch, or paid update transaction. Its 24-hour freshness limit is testnet-only; mainnet requires a separately reviewed tighter limit."
   ],
   "verified": {
     "reactive.callbackRecipient": "ArtemisCallback",
     "adapter.controller": "ArtemisCallback",
     "hook.acknowledger": "ArtemisCallback",
-    "endToEnd": "one fully verified chain recorded in deployments/evidence.md; repeated attempts recorded in deployments/evidence-attempts.csv"
+    "endToEnd": "not yet re-proven on this fresh stack; deployments/evidence.md is historical evidence for the superseded stack only"
+  },
+  "verifiedCallbackWiring": {
+    "reactive.callbackRecipient": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
+    "adapter.controller": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
+    "hook.acknowledger": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92"
   }
 }
