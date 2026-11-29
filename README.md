@@ -218,8 +218,8 @@ handles them explicitly:
   leverage for small target sizes.
 - The test tokens have permissionless `mint(address,uint256)` with no gates, so
   anyone can fund a test account. They are mock assets with no value.
-- Mark prices come from already-published Pyth data on Unichain Sepolia; no
-  operator-only keeper or paid payload was needed for the tested path.
+- The execution-price source uses the venue's Chainlink-backed mark and rejects a
+  stale Chainlink round. It has no API key, relayer, or paid payload dependency.
 - Very large demo swaps can push a concentrated position out of range and drive
   the pool price to its minimum tick, where the derived `priceWad` rounds to
   zero. The reactive contract correctly skips zero-price signals; use a clean
@@ -292,11 +292,20 @@ data.
 
 ## Evidence
 
-`deployments/evidence.md` records a verified hedge attempt with its linked
+The current testnet addresses and verified wiring are in
+`deployments/artemis-unichain-sepolia.json` and
+`deployments/reactive-omni-lasna-sepolia.json`. The active stack is the
+November 28 Chainlink-backed redeployment: hook
+`0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040`, relay
+`0xa451F452055351dE4745619414FDA08f1175C3a6`, and callback
+`0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92`. Epoch 1 is active.
+The 24-hour freshness window is testnet-only; do not reuse it for mainnet.
+
+`deployments/evidence.md` records a historical verified hedge attempt with its linked
 transaction hashes, gas and cross-chain timing caveats; `scripts/collect-attempt.sh`
 assembles the same fields for new attempts. `deployments/abis/` contains current
-ABIs. `deployments/artemis-unichain-sepolia.json` records the live addresses and
-the linked transaction hashes for a complete swap → react → callback → confirmed
-venue exposure run. `deployments/reactive-omni-lasna-sepolia.json` records the
-reactive/callback configuration and funding. Broadcast logs are committed under
+ABIs. Do not attribute that older evidence to the fresh deployment. Broadcast logs are committed under
 `contracts/broadcast/`.
+
+The current deployment path uses Chainlink's on-chain ETH/USD feed, so it does
+not need a Pyth API key, relayer, or paid update transaction.

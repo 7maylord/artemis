@@ -164,14 +164,16 @@ Already-active coverage cannot be retroactively reduced after a hedge failure.
 ## 5. Architecture constraints and quality
 
 **No custom application backend or database is planned.** Contracts are the source
-of truth. The frontend uses wallet signing, direct RPC reads, bounded event queries,
-and public price-update APIs when needed. Reactive supplies automation.
+of truth. The frontend uses wallet signing, direct RPC reads, and bounded event
+queries. Reactive supplies automation. The execution-price contract reads the
+venue's Chainlink-backed price on-chain, so a browser never holds an oracle API
+key or submits a price-update payload. The 24-hour freshness bound is
+testnet-only; mainnet requires a separately reviewed tighter configuration.
 
-This does not remove external dependencies: RPC availability, oracle publishers,
-UniPerp's execution/keeper services if any, and Reactive callback delivery all
-matter. A permissioned oracle publisher or keeper that Artemis must run would
-change this assumption. Discover that inside the first integration milestone;
-do not hide a new server behind a claim of fully autonomous operation.
+This does not remove external dependencies: RPC availability, Chainlink feed
+availability, UniPerp's execution/keeper services if any, and Reactive callback
+delivery all matter. Do not hide those dependencies behind a claim of fully
+autonomous operation.
 
 - Authenticate both callback proxy and authorized reactive-contract identity.
 - Use deadlines and cooldowns based on timestamps, and monotonic request IDs.
@@ -220,7 +222,7 @@ not success if it causes excess trading or incorrect coverage accounting.
 | UniPerp accepts contract-owned ETH shorts and settles them correctly | Contract implementer; first live integration, no separate research phase |
 | One batch epoch and a holding-relative benchmark are adequate | Product owner; review before accounting code is frozen |
 | 35% coverage, 5% cap, 25 bp premium, 65% hedge are suitable demo inputs | Product/contract implementer; scenario tests, not APY marketing |
-| Venue oracle/execution services operate without an Artemis backend | Contract implementer; first integration milestone |
+| Chainlink feed freshness is within the reviewed bound for the target network | Deployment operator; before arming a live epoch |
 | A short timestamp-based demo epoch is acceptable | Product owner; disclose duration in UI, snapshot on activation |
 | Supported test tokens are available from faucets | Deployment operator; first deployment |
 

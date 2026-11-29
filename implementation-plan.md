@@ -112,8 +112,10 @@ from the submitted live flow.
 - Use deployment-block-bounded, paginated log reads and reconnect-safe polling;
   contract views remain authoritative. Handle wrong chain, wallet rejection,
   transaction replacement, RPC throttling, and browser reload during pending work.
-- Fetch public oracle payloads in the browser only for user-driven transactions;
-  unattended automation relies on the external services documented in milestone 1.
+- Read the venue's Chainlink-backed execution price directly on-chain. The
+  testnet deployment permits a 24-hour freshness bound because of feed cadence;
+  a mainnet deployment must use a separately reviewed, tighter bound. No browser
+  API key, relayer, or price-update transaction is part of the execution path.
 
 **Acceptance:** a fresh wallet completes LP and underwriter flows on the supported
 testnet; a disconnected browser does not stop automation. No backend process or
