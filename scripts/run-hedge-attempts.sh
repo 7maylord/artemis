@@ -23,10 +23,10 @@ ensure_no_debt() {
   local debt
   debt=$(cast call 0x8888888888888888888888888888888888888888 "debt(address)(uint256)" "$REACTIVE" --rpc-url https://lasna-rpc.rnk.dev 2>/dev/null || echo 0x0)
   if [ "$debt" != "0x0" ] && [ "$debt" != "0" ]; then
-    echo "clearing reactive debt $debt" >&2
-    cast send "$REACTIVE" --value 1ether --rpc-url https://lasna-rpc.rnk.dev --private-key "$PRIVATE_KEY" >/dev/null 2>&1
-    sleep 5
-    cast send "$REACTIVE" "coverDebt()" --rpc-url https://lasna-rpc.rnk.dev --private-key "$PRIVATE_KEY" >/dev/null 2>&1
+    echo "clearing reactive debt $debt via SYSTEM.depositTo" >&2
+    # depositTo settles debt first and credits reserves; a plain transfer does not.
+    cast send 0x8888888888888888888888888888888888888888 "depositTo(address)" "$REACTIVE" \
+      --value 0.05ether --rpc-url https://lasna-rpc.rnk.dev --private-key "$PRIVATE_KEY" >/dev/null 2>&1
     sleep 5
   fi
 }

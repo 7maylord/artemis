@@ -305,8 +305,14 @@ then further top-up and `coverDebt()` to restore a ~0.097 lREACT balance. After
 clearing, the relay resumed posting callback requests (for example Lasna block
 9652401), confirming `react()` was blocked by debt rather than a bad subscription.
 
+Canonical refuel path: `SYSTEM.depositTo(reactive)` with value settles any debt
+first and then credits reserves. Verified on-chain (before reserves 0 / debt 0,
+after reserves 10000000000000000 / debt 0), tx
+`0xc74a79a0f0a8ad7123c6dd582fb6a1e9a11754b32106a74d1c56f4e75754d51e`. A plain contract transfer does **not** clear
+debt; `coverDebt()` must be called explicitly in that case.
+
 Operational requirement: Cron100 drains the relay balance quickly; a long batch
-must monitor debt/balance and call `coverDebt()` after funding. `scripts/run-hedge-attempts.sh`
+must monitor debt/balance and refuel via `depositTo`. `scripts/run-hedge-attempts.sh`
 now performs that check during each wait loop.
 
 Current-head migration rehearsal: `MIGRATION_FORK_BLOCK=69228019 RUN_MIGRATION_FORK_TEST=true … forge test --match-path test-reactive/LiveMigration.fork.t.sol` passed. It imported the live stuck request, settled it, cleared the latch, and a real PoolManager swap emitted the next signal. This is a fork simulation at the current head; it does not itself modify the live relay debt or callback storage.
