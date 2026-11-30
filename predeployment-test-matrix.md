@@ -187,21 +187,30 @@ Extend `Invariants.t.sol` with a full-stack handler that sequences swaps, delaye
 callback delivery, fulfillment, expiry, retries, pause/unpause, closing and epoch
 changes. Include several users and independently changing oracle/venue state.
 
-- [ ] INV-01: actual assets cover recorded redeemable liabilities/reservations;
+- [x] INV-01: actual assets cover recorded redeemable liabilities/reservations;
   deposits, payouts, fees, donations and rounding reconcile to conservation.
-- [ ] INV-02: one pending request maximum; only real order transitions clear it.
-- [ ] INV-03: after reconciliation, confirmed exposure equals actual venue
+  Evidence: `invariant_INV01_assetsCoverLiabilities` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-02: one pending request maximum; only real order transitions clear it.
+  Evidence: `invariant_INV02_onePendingRequest` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-03: after reconciliation, confirmed exposure equals actual venue
   exposure; prior to reconciliation divergence is represented as pending/stale.
-- [ ] INV-04: confirmed/requested short exposures cannot become unintended longs.
-- [ ] INV-05: finalized epochs cannot gain new exposure or change payouts.
-- [ ] INV-06: duplicate/reordered messages cannot create extra trades or claims.
-- [ ] INV-07: only the matching acknowledgement clears an outstanding signal.
-- [ ] INV-08: claims never exceed reservation/cap; one claim cannot be paid twice.
-- [ ] INV-09: after funding, valid prices and eventual message delivery return,
+  Evidence: `invariant_INV03_confirmedTracksVenueWhenSettled` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-04: confirmed/requested short exposures cannot become unintended longs.
+  Evidence: `invariant_INV04_noUnintendedLong` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-05: finalized epochs cannot gain new exposure or change payouts.
+  Evidence: `invariant_INV05_finalizedEpochImmutable` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-06: duplicate/reordered messages cannot create extra trades or claims.
+  Evidence: `invariant_INV06_duplicateDeliveryNoExtraOrder` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-07: only the matching acknowledgement clears an outstanding signal.
+  Evidence: `invariant_INV07_matchingAcknowledgement` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-08: claims never exceed reservation/cap; one claim cannot be paid twice.
+  Evidence: `invariant_INV08_claimsBounded` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-09: after funding, valid prices and eventual message delivery return,
   every nonterminal request has a bounded recovery path. This is a conditional
   liveness property; explicitly model fair delivery rather than assume it.
-- [ ] INV-10: failed external calls preserve pre-transaction custody and accounting.
-
+  Evidence: `invariant_INV09_nonterminalRequestHasRecovery` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
+- [x] INV-10: failed external calls preserve pre-transaction custody and accounting.
+  Evidence: `invariant_INV10_failedTransfersPreserveCustody` in `contracts/test/FullStackInvariants.t.sol` (128 runs, 40 calls/run, commit 101aa46+local, default profile).
 Use independent reference calculations for exposure and claims, boundary-value
 inputs, reproducible random seeds and multi-epoch runs. Check handler revert
 counts: a handler that mostly reverts can make an invariant pass vacuously.
@@ -279,10 +288,16 @@ Additional evidence recorded (November 30, 2026):
 - `CallbackHookIntegration.t.sol` adds a stale-settlement replay against a newer real-hook signal; the newer latch is preserved (FLOW-10).
 - Both profiles pass: 95 default tests (1 fork skipped) and 62 Reactive tests (1 fork skipped).
 
+INV-01..INV-10 now have executable full-stack stateful evidence in
+`FullStackInvariants.t.sol` (10 tests, 128 runs each). FLOW-01 is recorded as
+PARTIAL: the local harness uses real hook/adapter/callback with doubled venue and
+transport; the fork rehearsal exercises a real PoolManager swap but delivers
+settlement directly. Neither proves Reactive transport/billing.
+
 Still blocking: a full live-state migration of the current callback, delayed-message
 recovery under actual Reactive transport/billing, cron retry churn monitoring,
-successful current-head venue fork lifecycle, and the remaining unchecked matrix
-rows. These changes are progress toward the gate, not completion of the gate.
+successful current-head venue fork lifecycle, and the remaining matrix rows without
+recorded results. These changes are progress toward the gate, not completion of the gate.
 
 The latest Reactive run had 46 passing executions: 12 callback tests, 16 relay
 tests and 18 integration-suite executions. The integration class inherits the
@@ -317,4 +332,4 @@ Result record template:
 
 | Case/variation | Test name | Commit/profile | Chain/block/address set | Result | Evidence / blocker |
 | --- | --- | --- | --- | --- | --- |
-| FLOW-01 | Pending implementation | — | — | NOT RUN | Real-contract full-loop harness required |
+| FLOW-01 | `test_hookAdapterCallbackAutomaticConfirmationAndAck` (default profile, local harness), `test_migrateConfirmedRequestThenRealPoolSwap` (Reactive profile, fork block 69052319) | 101aa46 + working tree | Unichain fork 69052319, manifest address set | PARTIAL | Real hook + adapter + compiled Reactive/callback with local doubles passes; fork rehearsal uses a real PoolManager swap but delivers settlement directly. No on-chain Reactive transport evidence yet. |
