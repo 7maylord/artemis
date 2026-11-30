@@ -126,14 +126,19 @@ contract ArtemisCallback is AbstractCallback {
             return;
         }
         if (expiry_ <= block.timestamp) {
+            // The signal is dead on arrival: release the latch so cron can
+            // request a fresh target instead of leaving the strategy stuck.
+            hook.acknowledge(signalId_);
             emit Skipped("expired");
             return;
         }
         if (block.timestamp > observationTime_ + MAX_OBSERVATION_AGE) {
+            hook.acknowledge(signalId_);
             emit Skipped("stale observation");
             return;
         }
         if (epochId_ != epochDeadline.currentEpochId()) {
+            hook.acknowledge(signalId_);
             emit Skipped("stale epoch");
             return;
         }

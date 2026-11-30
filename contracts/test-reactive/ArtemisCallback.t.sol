@@ -484,4 +484,110 @@ contract ArtemisCallbackTest is Test {
         callback.settleHedge(reactive, 1, 2, true, uint64(block.timestamp));
         assertEq(sink.expiredId(), 1);
     }
+
+    function test_expiredCallbackReleasesLatchWithoutSubmitting() public {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            2_000e18,
+            0,
+            uint64(block.timestamp),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        assertEq(sink.nextId(), 1, "expired signal must not submit an order");
+        assertEq(hook.lastAcked(), SIGNAL_ID, "expired signal releases the latch");
+        assertFalse(callback.executedSignal(SIGNAL_ID));
+    }
+
+    function test_staleObservationCallbackReleasesLatchWithoutSubmitting() public {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            2_000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp - 86_401),
+            1,
+            false,
+            1e18
+        );
+        assertEq(sink.nextId(), 1);
+        assertEq(hook.lastAcked(), SIGNAL_ID);
+    }
+
+    function test_staleEpochCallbackReleasesLatchWithoutSubmitting() public {
+        epochs.setEpoch(2);
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            2_000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        assertEq(sink.nextId(), 1);
+        assertEq(hook.lastAcked(), SIGNAL_ID);
+    }
+
+    function test_settlementBeforeExecuteCannotMarkRequestSettled() public {
+        vm.expectRevert(ArtemisCallback.InvalidSettlement.selector);
+        vm.prank(address(proxy));
+        callback.settleHedge(reactive, 1, 1, false, uint64(block.timestamp));
+        assertFalse(callback.settledRequest(1));
+        assertEq(hook.lastAcked(), 0);
+    }
+
+    function test_duplicateSignalDoesNotReleaseAnotherLatch() public {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -2e18,
+            3e18,
+            2_000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        uint64 acked = hook.lastAcked();
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            -3e18,
+            3e18,
+            2_000e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            2,
+            false,
+            1e18
+        );
+        assertEq(sink.nextId(), 2, "duplicate signal cannot submit twice");
+        assertEq(hook.lastAcked(), acked, "duplicate signal cannot acknowledge another latch");
+    }
 }

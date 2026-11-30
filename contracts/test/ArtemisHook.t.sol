@@ -315,4 +315,55 @@ contract ArtemisHookTest is Test {
         vm.expectRevert(ArtemisHook.Unauthorized.selector);
         fresh.setController(address(0xCAFE));
     }
+
+    function test_retryIsAuthenticatedAndBounded() public {
+        vm.prank(controller);
+        hook.setAcknowledger(address(this));
+        vm.expectRevert(ArtemisHook.Unauthorized.selector);
+        vm.prank(address(0xBAD));
+        hook.retryLatestTarget();
+
+        _arm();
+        vm.warp(1_000);
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 2);
+        assertEq(hook.lastRetryTime(), uint64(block.timestamp));
+        assertEq(hook.lastSignaledTarget(), hook.latestDesiredTarget());
+        assertTrue(hook.requestOutstanding());
+
+        hook.retryLatestTarget();
+        vm.warp(block.timestamp + 299);
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 2);
+
+        vm.warp(block.timestamp + 1);
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 2, "outstanding signal cannot be replaced by retry");
+    }
+
+    function test_retrySkippedWhenInactiveOutstandingOrZeroPrice() public {
+        vm.prank(controller);
+        hook.setAcknowledger(address(this));
+
+        // Inactive hook emits nothing.
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 1);
+
+        _arm();
+        vm.warp(1_000);
+        stateView.setSlot0(1, 0);
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 1, "zero-derived price must not create a signal");
+        assertEq(hook.lastRetryTime(), 1_000, "failed retry still consumes cooldown");
+
+        stateView.setSlot0(TickMath.getSqrtPriceAtTick(0), 0);
+        vm.warp(1_301);
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 2);
+        assertTrue(hook.requestOutstanding());
+
+        vm.warp(1_700);
+        hook.retryLatestTarget();
+        assertEq(hook.nextRequestId(), 2, "cannot retry while a signal is outstanding");
+    }
 }

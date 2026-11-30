@@ -151,4 +151,64 @@ contract CallbackHookIntegrationTest is ArtemisHookTest {
         callback.settleHedge(relay, 1, 3, false, uint64(block.timestamp));
         assertFalse(hook.requestOutstanding());
     }
+
+    function test_staleSettlementCannotClearNewerSignal() public {
+        vm.warp(1000000);
+        MockERC20 asset = new MockERC20("USD", "USD", 6, 0);
+        MockHedgeVenue venue = new MockHedgeVenue(address(asset));
+        venue.setPrice(2000e18);
+        venue.setAutomaticMargin(true);
+        UniPerpHedgeAdapter adapter =
+            new UniPerpHedgeAdapter(address(asset), address(venue), 1, address(this), address(this), address(this));
+        asset.mint(address(this), 20000e6);
+        asset.approve(address(adapter), 20000e6);
+        adapter.depositCollateral(20000e6);
+        address epochs = deployCode("out-reactive/ArtemisCallback.t.sol/MockEpochDeadline.json");
+        address price = deployCode("out-reactive/ArtemisCallback.t.sol/MockExecutionPriceSource.json");
+        IPriceSetup(price).set(2000e18, uint64(block.timestamp));
+        address proxy = deployCode("out-reactive/ArtemisCallback.t.sol/MockProxy.json");
+        address systemImpl = deployCode("out-reactive/ArtemisCallback.t.sol/MockSystemContract.json");
+        vm.etch(SYSTEM, systemImpl.code);
+        address relay = deployCode(
+            "out-reactive/ArtemisReactive.sol/ArtemisReactive.json",
+            abi.encode(uint256(1301), address(hook), address(adapter), uint256(1301), uint64(1))
+        );
+        ICallbackHarness callback = ICallbackHarness(
+            deployCode(
+                "out-reactive/ArtemisCallback.sol/ArtemisCallback.json",
+                abi.encode(proxy, relay, address(adapter), epochs, address(hook), price)
+            )
+        );
+        adapter.setController(address(callback));
+        IRelayHarness(relay).setCallbackRecipient(address(callback));
+        vm.prank(controller);
+        hook.setAcknowledger(address(callback));
+        hook.setParams(6_500, 0, 10_000, 0);
+        _arm();
+
+        vm.recordLogs();
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        _relayEvent(
+            relay,
+            address(hook),
+            keccak256("HedgeTargetSet(uint64,uint64,int256,uint256,uint256,uint160,uint64,bool,uint256)"),
+            1
+        );
+        _deliver(relay, proxy, 0);
+        vm.prank(proxy);
+        callback.scheduledCheck(relay, 2, uint64(block.timestamp));
+        vm.recordLogs();
+        vm.prank(proxy);
+        callback.settleHedge(relay, 1, 3, false, uint64(block.timestamp));
+        assertFalse(hook.requestOutstanding(), "first signal settled");
+
+        // A fresh signal opens a newer latch; a replay of settlement 1 cannot clear it.
+        vm.warp(block.timestamp + 301);
+        hook.trigger(key, SwapParams({zeroForOne: true, amountSpecified: -1e18, sqrtPriceLimitX96: 0}), "");
+        assertTrue(hook.requestOutstanding());
+        vm.prank(proxy);
+        callback.settleHedge(relay, 1, 4, false, uint64(block.timestamp));
+        assertTrue(hook.requestOutstanding(), "stale settlement must not clear newer latch");
+        assertEq(hook.nextRequestId(), 3, "stale settlement must not create a new signal");
+    }
 }

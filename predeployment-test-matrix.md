@@ -271,10 +271,18 @@ Remaining blockers below still apply. No contracts were deployed in this run.
   review hit a usage limit. Targeted passing runs above precede the final leverage
   change. No new deployment was made.
 
-Still blocking: full PoolManager-to-Reactive event harness, callback replacement
-with outstanding mappings, stale-settlement/new-epoch ordering, cron retry churn,
-successful current-venue fork lifecycle, and the remaining unchecked matrix rows.
-These changes are progress toward the gate, not completion of the gate.
+Additional evidence recorded (November 30, 2026):
+
+- `RUN_MIGRATION_FORK_TEST=true UNICHAIN_SEPOLIA_RPC_URL=https://sepolia.unichain.org FOUNDRY_PROFILE=reactive forge test --match-path test-reactive/LiveMigration.fork.t.sol` passed at fork block 69052319. The rehearsal imported the confirmed request from the predecessor callback, settled it, verified the hook latch cleared, and a real PoolManager `PoolSwapTest.swap` emitted the next `HedgeTargetSet`. A replay of the old settlement did not clear the new signal. This closes DEPLOY-03/04/10 and the PoolManager portion of FLOW-01 for the pinned block; it is a fork simulation, not a live redeploy.
+- `ArtemisHook.t.sol` now covers authenticated retry, the 300-second boundary, zero-derived price and outstanding/inactive cases (HOOK-05).
+- `ArtemisCallback.t.sol` now covers expired, stale-observation and stale-epoch delivery releasing the latch with no venue order, settlement-before-execute rejection, and duplicate-signal isolation (OPS-04, FLOW-07/08).
+- `CallbackHookIntegration.t.sol` adds a stale-settlement replay against a newer real-hook signal; the newer latch is preserved (FLOW-10).
+- Both profiles pass: 95 default tests (1 fork skipped) and 62 Reactive tests (1 fork skipped).
+
+Still blocking: a full live-state migration of the current callback, delayed-message
+recovery under actual Reactive transport/billing, cron retry churn monitoring,
+successful current-head venue fork lifecycle, and the remaining unchecked matrix
+rows. These changes are progress toward the gate, not completion of the gate.
 
 The latest Reactive run had 46 passing executions: 12 callback tests, 16 relay
 tests and 18 integration-suite executions. The integration class inherits the
