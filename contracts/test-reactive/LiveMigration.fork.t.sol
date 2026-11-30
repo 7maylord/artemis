@@ -46,7 +46,8 @@ contract LiveMigrationForkTest is Test {
 
     function test_migrateConfirmedRequestThenRealPoolSwap() public {
         if (!vm.envOr("RUN_MIGRATION_FORK_TEST", false)) vm.skip(true);
-        vm.createSelectFork(vm.envOr("UNICHAIN_SEPOLIA_RPC_URL", string("https://sepolia.unichain.org")), 69052319);
+        uint256 forkBlock = vm.envOr("MIGRATION_FORK_BLOCK", uint256(69052319));
+        vm.createSelectFork(vm.envOr("UNICHAIN_SEPOLIA_RPC_URL", string("https://sepolia.unichain.org")), forkBlock);
         ArtemisCallback previous = ArtemisCallback(payable(0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92));
         ArtemisCallback candidate = new ArtemisCallback(
             IPayable(payable(PROXY)),

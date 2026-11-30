@@ -288,6 +288,21 @@ Additional evidence recorded (November 30, 2026):
 - `CallbackHookIntegration.t.sol` adds a stale-settlement replay against a newer real-hook signal; the newer latch is preserved (FLOW-10).
 - Both profiles pass: 95 default tests (1 fork skipped) and 62 Reactive tests (1 fork skipped).
 
+Current-head read-only preflight (`scripts/preflight-current-venue.sh`, record
+`deployments/preflight-current-head.json`, destination block 69228019, block hash
+`0x3b8accfab1acf7a0f64e513ac5ece6b8c0eca471d39153efe44a41b8defb5872`, Lasna
+block 9651006): all nine live contracts have code; epoch 1 is Active, hook is
+active with an outstanding latch, adapter pending is 0, confirmed exposure equals
+venue aggregate (-67592200221356414 WAD), and all three wiring links point at the
+current callback. **Reactive debt is 13649800000000000 wei**, so `react()` is
+currently blocked. A read is not a successful hedge.
+
+Current-head migration rehearsal: `MIGRATION_FORK_BLOCK=69228019 RUN_MIGRATION_FORK_TEST=true … forge test --match-path test-reactive/LiveMigration.fork.t.sol` passed. It imported the live stuck request, settled it, cleared the latch, and a real PoolManager swap emitted the next signal. This is a fork simulation at the current head; it does not itself modify the live relay debt or callback storage.
+
+Artifact consistency (`scripts/check-artifact-consistency.sh`): OK across three
+broadcast files, checked manifest addresses, ABIs, frontend env and the Chainlink
+adapter's verified creation transaction.
+
 INV-01..INV-10 now have executable full-stack stateful evidence in
 `FullStackInvariants.t.sol` (10 tests, 128 runs each). FLOW-01 is recorded as
 PARTIAL: the local harness uses real hook/adapter/callback with doubled venue and
@@ -332,4 +347,5 @@ Result record template:
 
 | Case/variation | Test name | Commit/profile | Chain/block/address set | Result | Evidence / blocker |
 | --- | --- | --- | --- | --- | --- |
-| FLOW-01 | `test_hookAdapterCallbackAutomaticConfirmationAndAck` (default profile, local harness), `test_migrateConfirmedRequestThenRealPoolSwap` (Reactive profile, fork block 69052319) | 101aa46 + working tree | Unichain fork 69052319, manifest address set | PARTIAL | Real hook + adapter + compiled Reactive/callback with local doubles passes; fork rehearsal uses a real PoolManager swap but delivers settlement directly. No on-chain Reactive transport evidence yet. |
+| FLOW-01 | `test_hookAdapterCallbackAutomaticConfirmationAndAck` (default profile, local harness), `test_migrateConfirmedRequestThenRealPoolSwap` (Reactive profile, fork blocks 69052319 and 69228019) | c3441d5 | Unichain fork 69052319 + current head 69228019, manifest address set | PARTIAL | Real hook + adapter + compiled Reactive/callback with local doubles passes; fork rehearsal uses a real PoolManager swap but delivers settlement directly. No on-chain Reactive transport evidence yet. |
+| OPS-01 / DEPLOY-07 | `scripts/preflight-current-venue.sh`, `scripts/check-artifact-consistency.sh`, `deployments/preflight-current-head.json` | c3441d5 | live Unichain 69228019, Lasna 9651006 | PARTIAL | All contracts live and wiring matches; relay debt blocks transport and must be cleared before any live smoke test. |
