@@ -289,13 +289,25 @@ Additional evidence recorded (November 30, 2026):
 - Both profiles pass: 95 default tests (1 fork skipped) and 62 Reactive tests (1 fork skipped).
 
 Current-head read-only preflight (`scripts/preflight-current-venue.sh`, record
-`deployments/preflight-current-head.json`, destination block 69228019, block hash
-`0x3b8accfab1acf7a0f64e513ac5ece6b8c0eca471d39153efe44a41b8defb5872`, Lasna
-block 9651006): all nine live contracts have code; epoch 1 is Active, hook is
-active with an outstanding latch, adapter pending is 0, confirmed exposure equals
-venue aggregate (-67592200221356414 WAD), and all three wiring links point at the
-current callback. **Reactive debt is 13649800000000000 wei**, so `react()` is
-currently blocked. A read is not a successful hedge.
+`deployments/preflight-current-head.json`, latest run destination block 69230051,
+Lasna block 9652880): all nine live contracts have code; epoch 1 is Active, hook
+is active with an outstanding latch, adapter pending is 0, confirmed exposure
+equals venue aggregate (-67592200221356414 WAD), and all three wiring links point
+at the current callback. **Reactive debt is now 0.** A read is not a successful hedge.
+
+Reactive debt incident (resolved operationally): a prior read showed
+13649800000000000 wei debt with a 1715500000000000 wei relay balance. Adding the
+contract's balance did not clear debt; `depositTo`/transfer alone is insufficient.
+Two top-ups plus explicit `coverDebt()` cleared it:
+`0xe31c990892e2252f81668e1982eb3bed5308e81c87b901e20ca7fde7b26b4f0b` (fund),
+`0x359cd1c924e98b4cfb1a3e4267a746a12e45d424ef5ad0a5153384d56666c25a` (cover),
+then further top-up and `coverDebt()` to restore a ~0.097 lREACT balance. After
+clearing, the relay resumed posting callback requests (for example Lasna block
+9652401), confirming `react()` was blocked by debt rather than a bad subscription.
+
+Operational requirement: Cron100 drains the relay balance quickly; a long batch
+must monitor debt/balance and call `coverDebt()` after funding. `scripts/run-hedge-attempts.sh`
+now performs that check during each wait loop.
 
 Current-head migration rehearsal: `MIGRATION_FORK_BLOCK=69228019 RUN_MIGRATION_FORK_TEST=true … forge test --match-path test-reactive/LiveMigration.fork.t.sol` passed. It imported the live stuck request, settled it, cleared the latch, and a real PoolManager swap emitted the next signal. This is a fork simulation at the current head; it does not itself modify the live relay debt or callback storage.
 
@@ -348,4 +360,4 @@ Result record template:
 | Case/variation | Test name | Commit/profile | Chain/block/address set | Result | Evidence / blocker |
 | --- | --- | --- | --- | --- | --- |
 | FLOW-01 | `test_hookAdapterCallbackAutomaticConfirmationAndAck` (default profile, local harness), `test_migrateConfirmedRequestThenRealPoolSwap` (Reactive profile, fork blocks 69052319 and 69228019) | c3441d5 | Unichain fork 69052319 + current head 69228019, manifest address set | PARTIAL | Real hook + adapter + compiled Reactive/callback with local doubles passes; fork rehearsal uses a real PoolManager swap but delivers settlement directly. No on-chain Reactive transport evidence yet. |
-| OPS-01 / DEPLOY-07 | `scripts/preflight-current-venue.sh`, `scripts/check-artifact-consistency.sh`, `deployments/preflight-current-head.json` | c3441d5 | live Unichain 69228019, Lasna 9651006 | PARTIAL | All contracts live and wiring matches; relay debt blocks transport and must be cleared before any live smoke test. |
+| OPS-01 / DEPLOY-07 | `scripts/preflight-current-venue.sh`, `scripts/check-artifact-consistency.sh`, `deployments/preflight-current-head.json` | working tree | live Unichain 69230051, Lasna 9652880 | PARTIAL | All contracts live, wiring matches, relay debt cleared to 0 and callbacks resumed. A bounded live smoke test with correlated receipts is still required. |

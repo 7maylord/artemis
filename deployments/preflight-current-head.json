@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-30T23:14:09Z",
+  "generatedAt": "2026-11-30T23:48:03Z",
   "chainId": "1301",
-  "destinationBlock": 69228019,
-  "destinationBlockHash": "0x3b8accfab1acf7a0f64e513ac5ece6b8c0eca471d39153efe44a41b8defb5872",
-  "lasnaBlock": 9651006,
+  "destinationBlock": 69230051,
+  "destinationBlockHash": "0xb90658519c77b43aa83faed142a5431dd426286fa9320606feced97b8cf8811d",
+  "lasnaBlock": 9652880,
   "live": {
     "vault": true,
     "adapter": true,
@@ -23,7 +23,7 @@
     "adapterPending": "0",
     "adapterConfirmed": "-67592200221356414 [-6.759e16]",
     "venueAggregate": "-67592200221356414 [-6.759e16]",
-    "reactiveDebt": "13649800000000000 [1.364e16]",
+    "reactiveDebt": "0",
     "callbackRecipient": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
     "adapterController": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
     "hookAcknowledger": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92"
