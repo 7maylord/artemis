@@ -1573,5 +1573,10 @@
     "type": "error",
     "name": "Unauthorized",
     "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "WrongSignal",
+    "inputs": []
   }
 ]

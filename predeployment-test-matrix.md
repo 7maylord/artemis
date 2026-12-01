@@ -376,3 +376,13 @@ Result record template:
 - **No-redeploy close LIVE + FORK-verified (`contracts/test/EpochSettlementClose.fork.t.sol`, `RUN_FORK_TEST`):** `emergencyCloseAll`→`reconcile`→`beginClose`→`reconcilePending`→`unwind`→`confirmUnwind`→`recordValue`→`finalize`. Live `_settlements[1].step=Finalized`, `vault Settled`, `currentEpoch→1`, `payout=500000000`, `confirmed=0`, `paused=true`. `adapter.marketId`/`_checkMarket`, `_mark`, `applyFunding` `onlyAuthorized`, `MAX_PRICE_AGE=60`, `NoRequestOutstanding`. Funding incl. `marginAccount.applyFunding` `msg.sender==owner`.
 - **`FLOW-01`:** still **PARTIAL** for a fresh *Active-epoch* `HedgeTargetSet→HedgeRelayed→HedgeDispatched→ExposureConfirmed→SettlementRelayed→HedgeSettled→RequestAcknowledged` chain. BUT we now have **live correlated receipts** for `emergencyCloseAll`+`reconcile`+`unwind`→`hook.unwind`→`requestExposure(0)`→`fulfill`→`confirmUnwind`→`recordValue`→`finalize`, plus earlier `HedgeRelayed` (signal #5) + `HedgeTargetSet`. `settleHedge→acknowledge NoRequestOutstanding`. `hook.active=false`.
 - **`OPS-01`:** stale reactive fixed (`0xa451→0x4581`, `0xFddB→0xe04a`); `scripts/check-artifact-consistency.sh` **OK (3 broadcasts)**; `scripts/preflight-current-venue.sh` read-only (parked Settled); `scripts/verify.sh` PASS; reactive `debt` re-accrual + `coverDebt`; `MAX_PRICE_AGE=60`. `scripts/verify-sources.sh` `$1` fix only, still hardcoded superseded. 
+
+## 2026-12-01 — epoch 2 live, cron guard, source verification
+
+- **FLOW-01:** PARTIAL → live Active-epoch correlated chain recorded (see `.decision-log.md`); signals were cron-retry driven, not swap-driven.
+- **FLOW-03:** unattended cron reconcile + retry exercised live; unguarded retry looped and drained the reactive reserve; guarded by `_retryOwed()` (2 tests) and confirmed live on callback `0x0E9c…00b9`.
+- **OPS-01/05/08:** reactive/callback debts 0 after re-fund + `coverDebt`; cron still costs ~0.0136 lREACT/tick.
+- **DEPLOY-01/02:** `scripts/check-artifact-consistency.sh` OK; no mixed old/new callback addresses in live manifests, frontend env, or `verify-sources.sh`.
+- **DEPLOY-08:** `adapter.marketId == venue.poolId` (`0x3c50…76f8`); v4 managed pool `0x0f02…` is distinct by design.
+- **DEPLOY-03 (source verification):** 9/9 Artemis contracts verified on Sourcify. Live hook ≠ repo HEAD (`WrongSignal`); recorded as a known gap.
+- Fork tests (`RUN_UNIPERP_FORK_TEST=true`): `EpochSettlementClose`, `UniPerpFeasibility`, `Epoch2Activation` all PASS.

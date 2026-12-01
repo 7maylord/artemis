@@ -20,16 +20,17 @@
     "UniPerpVenue": "0x527b3215d59a78be53dbbb9c2e6d6eb89457e594aa8a3aae552bb2255dad3f5b",
     "UniPerpHedgeAdapter": "0x4a205ecd63faf060b3e1d3b2b6e7d16ea40346c8fa5520a88565bfa53558a2cc",
     "ArtemisHook": "0x50f9ef3d49a23f98f754ac835699640e6e9422b7e1ce1d9da53a8e18026fedb1",
-    "UniPerpPriceSource": "0xece3535edb44a4382a8ac7139053a4f8dd7c04c459adb43a33f9605b23eb4baf",
-    "ArtemisVault": "0x0857608bbf216a960f892e66ac45100a9d582f3ca192253bb7cfe4d32acc9391",
-    "EpochSettlement": "0x38e349c7a9cbcd19bf433e9dcf2fface83139a34036b308841c87a908d191199",
+    "UniPerpPriceSource": "0x0857608bbf216a960f892e66ac45100a9d582f3ca192253bb7cfe4d32acc9391",
+    "ArtemisVault": "0x8854edbfccae7bf1221198a733a1eb254b7985b18c4fab9759138b642f7dcb35",
+    "EpochSettlement": "0xaf41e48227b2f4b583990b0e773c4838af5974ad0348e2203b137a8bacbdfe63",
     "ChainlinkPriceAdapter": "0x0871af5cbbbae0a98e92c867e9674acf9f7463414e17d47f0b9e773c355b8665",
     "adapterController": "0x5ff3a9391590ddf2f845e7131af683ce9a6b6eb23bfb9cf1614686905e7830c7",
-    "hookAcknowledger": "0xc774db1dee3cab2a08d0099b8ab60a6b56bdd1783fc60b2e3c018071812514f1"
+    "hookAcknowledger": "0xc774db1dee3cab2a08d0099b8ab60a6b56bdd1783fc60b2e3c018071812514f1",
+    "UnderwriterVault": "0xece3535edb44a4382a8ac7139053a4f8dd7c04c459adb43a33f9605b23eb4baf"
   },
   "armedPool": {
     "poolId": "0x0f0287670fd2a914aaeebb8351a6219ec3aef997a3794be76e9d64ca3a6c5098",
-    "epoch": 1,
+    "epoch": 2,
     "state": "Active"
   },
   "verifiedWiring": {
@@ -41,8 +42,9 @@
     "underwriter.settlement": "EpochSettlement"
   },
   "verifiedCallbackWiring": {
-    "adapter.controller": "0xe04a443Dff07c864254203aCdc97310Aae44ea23",
-    "hook.acknowledger": "0xe04a443Dff07c864254203aCdc97310Aae44ea23"
+    "adapter.controller": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9",
+    "hook.acknowledger": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9"
   },
-  "note": "Testnet deployment against a self-deployed UniPerp venue with mock assets. Chainlink freshness is explicitly 24 hours for this testnet only; mainnet requires a separately reviewed tighter bound."
+  "note": "Testnet deployment against a self-deployed UniPerp venue with mock assets. Chainlink freshness is explicitly 24 hours for this testnet only; mainnet requires a separately reviewed tighter bound.",
+  "_txLabelFix": "2026-12-01: PriceSource/Vault/Settlement/Underwriter creation hashes corrected from broadcast receipts (contractAddress); earlier labels were shifted."
 }

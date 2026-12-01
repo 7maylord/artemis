@@ -85,6 +85,17 @@ contract MockEpochDeadline is IEpochDeadline {
 contract MockHookAck is IHookAck {
     uint64 public lastAcked;
     uint256 public retries;
+    int256 public latestDesiredTarget;
+    uint64 public epochId = 1;
+    uint256 public bandBps = 200;
+
+    function setTarget(int256 value) external {
+        latestDesiredTarget = value;
+    }
+
+    function epochParams(uint64) external view override returns (uint256, uint256, uint256, uint64) {
+        return (6_500, bandBps, 2_000, 60);
+    }
 
     function acknowledge(uint64 requestId_) external override {
         lastAcked = requestId_;
@@ -450,10 +461,48 @@ contract ArtemisCallbackTest is Test {
 
     function test_scheduledCheckReconcilesAndReportsCloseDue() public {
         epochs.setDue(true);
+        hook.setTarget(-1e18); // owed: nothing confirmed yet
         vm.prank(address(proxy));
         callback.scheduledCheck(reactive, 7, uint64(block.timestamp));
         assertEq(sink.reconciles(), 1);
         assertEq(hook.retries(), 1, "cron requests a bounded hook retry");
+    }
+
+    /// WHY: an unguarded retry re-emitted an identical hedge every cooldown on live testnet
+    /// and drained the reactive reserve. A converged hedge must not trigger another signal.
+    function test_scheduledCheckSkipsRetryWhenConfirmedWithinBand() public {
+        _confirm(-1e18);
+        hook.setTarget(-1e18 - 1e15); // 0.1% off, inside the 2% band
+        vm.prank(address(proxy));
+        callback.scheduledCheck(reactive, 7, uint64(block.timestamp));
+        assertEq(hook.retries(), 0, "converged hedge must not re-signal");
+    }
+
+    function test_scheduledCheckRetriesWhenDriftExceedsBand() public {
+        _confirm(-1e18);
+        hook.setTarget(-1.05e18); // ~4.8% of the 1.05 target, outside the 2% band
+        vm.prank(address(proxy));
+        callback.scheduledCheck(reactive, 7, uint64(block.timestamp));
+        assertEq(hook.retries(), 1, "unfulfilled drift must still be retried");
+    }
+
+    function _confirm(int256 exposure) internal {
+        vm.prank(address(proxy));
+        callback.executeHedge(
+            reactive,
+            1,
+            SIGNAL_ID,
+            exposure,
+            3e18,
+            1_917e18,
+            0,
+            uint64(block.timestamp + 100),
+            uint64(block.timestamp),
+            1,
+            false,
+            1e18
+        );
+        assertEq(sink.confirmedExposureWad(), exposure, "mock sink confirmed");
     }
 
     function test_forgedCallbackViaProxyFails() public {

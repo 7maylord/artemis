@@ -9,6 +9,11 @@ no Artemis backend, no database, no server-side signing, and no privileged key i
 the browser. Chain state and the venue are authoritative for everything the UI
 shows.
 
+**Status (testnet only, mock assets):** epoch 2 is `Active` with a confirmed
+`-0.1106 ETH` short on the venue; all nine Artemis contracts are verified on
+Sourcify; the Reactive Omni relay and callback drive the hedge unattended. See
+[Live deployment](#live-deployment) and [Known gaps](#known-gaps).
+
 ## What it does
 
 1. LPs enroll USDC in batches. Underwriters deposit USDC into an ERC-4626 vault.
@@ -99,6 +104,7 @@ The activity view and evidence report, for each request, target versus confirmed
 exposure, unhedged exposure at the signal and confirmation, and the four
 timestamps `origin → react → callback → confirmed`. This makes the value of the
 automation auditable as risk reduction rather than merely as a rebalance.
+
 ## How Reactive Omni helps
 
 Reactive Network provides cross-chain event handling without an Artemis-run
@@ -126,8 +132,8 @@ Cross-chain timing is treated explicitly. Event freshness allows for delivery
 latency, order expiry is long enough to survive it, and the callback gas limit
 is sized from measurement: `executeHedge` needs roughly 980k gas, the proxy
 withholds 80k + 50k for accounting/settlement, and the configured limit is
-2.5M. The reactive contract is funded with 5 lREACT; the destination callback
-holds 0.01 ETH. A failed callback is still charged, so these reserves are
+2.5M. The reactive contract must stay funded with lREACT (the cron costs roughly
+0.0136 lREACT per tick); the destination callback holds a small ETH reserve. A failed callback is still charged, so these reserves are
 monitored.
 
 ### Latency reporting, not an SLA
@@ -143,12 +149,6 @@ These figures are testnet observations, **not a production latency SLA**. A
 production SLA would require a defined start/end event, an availability or
 percentile target, measurement method, scope/exclusions, and a remedy for a
 missed commitment; Artemis makes no such promise.
-
-> **Deployment note:** the source version that records exact signal-time exposure
-> changes the Reactive callback payload and callback event ABI. The addresses in
-> `deployments/` describe the prior testnet deployment; deploy and rewire a new
-> `ArtemisReactive` and `ArtemisCallback` pair before using this metric in a live
-> demo, then regenerate the ABI manifest and update the frontend environment.
 
 ## Coverage and settlement
 
@@ -200,21 +200,133 @@ handles them explicitly:
 - This is a testnet deployment using mock assets. No mainnet deployment of the
   strategy, venue, or Reactive automation is included.
 
+## Live deployment
+
+Single source of truth: `deployments/artemis-unichain-sepolia.json` and
+`deployments/reactive-omni-lasna-sepolia.json`. `scripts/check-artifact-consistency.sh`
+fails if those, the broadcast receipts, the exported ABIs and
+`frontend/.env.example` disagree. Owner/deployer: `0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d`.
+
+**Unichain Sepolia (chain 1301)** — explorer `https://sepolia.uniscan.xyz`
+
+| Contract | Address |
+|---|---|
+| `ArtemisVault` | `0x3867317b236d8162Eaf5f731208f544549B20920` |
+| `ArtemisHook` | `0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040` |
+| `UniPerpHedgeAdapter` | `0xbA48e32c771590143d9E46E86a92e3396b2f2C61` |
+| `UniPerpVenue` | `0xa0Cee2ae27e944Fe4D7fbDeC01E0bef55F5E7b68` |
+| `UnderwriterVault` | `0xAC061839e7660b843B83836156146B01942d2B50` |
+| `EpochSettlement` | `0x8a1665889D026914Ec1aA9b1E6Cf481A15446625` |
+| `UniPerpPriceSource` | `0xb99cA4BC0AA34850D4184F5E0122b49f406402C6` |
+| `ArtemisCallback` | `0x0E9c9D1d2377A0820DE372537640c864e96d00b9` |
+| Callback proxy (Reactive) | `0x775c9B990ADe401060B78D0e98684eEf8d2466C1` |
+
+**Reactive Lasna (chain 5318007)** — RPC `https://lasna-rpc.rnk.dev`
+
+| Contract | Address |
+|---|---|
+| `ArtemisReactive` | `0x4581BCE8F0BF0593900237Ad4Ac71113559210C7` |
+| System contract | `0x8888888888888888888888888888888888888888` |
+
+**Venue and assets (self-deployed UniPerp, mock tokens)** — see
+`deployments/uniperp-artemis-owned-unichain-sepolia.json`
+
+| Item | Address / ID |
+|---|---|
+| Mock USDC (permissionless mint) | `0xFc5699215c669d859B7BCF384e10adf8A17081dE` |
+| Mock VETH (permissionless mint) | `0x147BdC1d58f5FF4E48Dd3B178bDc3A7223Fe573b` |
+| Uniswap v4 `PoolManager` | `0x00B036B58a818B1BC34d502D3fE730Db729e62AC` |
+| `PoolSwapTest` (demo swaps) | `0x9140a78c1A137c7fF1c151EC8231272aF78a99A4` |
+| UniPerp `MarginAccount` | `0x4AA9d72a0F2d58087Bac7CA4AAde78E64981218f` |
+| UniPerp `FundingOracle` | `0xAF0879b0E2C1Ac55a7A0404d43B53B21226FBE5d` |
+| UniPerp `PositionManager` | `0x57FB3dFd341Ae391937C38893aAD9cfac0B12503` |
+| UniPerp `PerpsRouter` | `0x564618e84A3A79ce3Fa630B338c13B500D75dD1F` |
+| Chainlink ETH/USD feed | `0xd9c93081210dFc33326B2af4C2c11848095E6a9a` |
+| Managed v4 pool ID (hook) | `0x0f0287670fd2a914aaeebb8351a6219ec3aef997a3794be76e9d64ca3a6c5098` |
+| UniPerp market / venue pool ID | `0x3c507c9cb887d7c62bba98fe8d3bdfaafd80ba4977d4f72235898ba7cd2776f8` |
+
+The two pool IDs are distinct by design: the first is the Artemis-managed v4
+pool carrying the hook, the second is the UniPerp market the hedge trades.
+`adapter.marketId` must equal `venue.poolId` (it does).
+
+Wiring (verified live): `venue.controller = adapter`, `adapter.vault = vault`,
+`adapter.controller = callback`, `hook.acknowledger = callback`,
+`vault.controller = settlement`, `underwriter.settlement = settlement`,
+`reactive.callbackRecipient = callback`.
+
+## Operations runbook
+
+**Activating an epoch** (owner). Order matters:
+
+1. `reactive.setCurrentEpoch(N)` on Lasna **first**. If a signal lands while the
+   reactive contract is still on the old epoch it logs `Skipped("wrong epoch")`
+   and the hook latch stays set.
+2. `vault.enroll` (after USDC approval) → `settlement.arm(N, …)` →
+   `vault.stageActivation(…)` → `vault.executeActivation()` →
+   `settlement.activate(N)`. `contracts/script-artemis/ActivateEpoch2.s.sol` does
+   all of step 2 in one script; `contracts/test/Epoch2Activation.fork.t.sol` rehearses
+   it on a fork (pinned to the pre-activation block).
+3. **Size the managed liquidity so the first hedge clears the venue minimum.**
+   The venue requires 100 USDC minimum margin; at 1x leverage and a ~$1,766 mark
+   that is ≥ 0.0566 ETH. Epoch 1's liquidity (`158.8e12`) targets only
+   −0.0556 ETH and would revert `InsufficientMargin`; epoch 2 uses `317.7e12`
+   (−0.1106 ETH). The fork test asserts this floor.
+
+**Funding.** Keep `ArtemisReactive` funded with lREACT and call `coverDebt()`
+after a top-up (`react()` is blocked while debt exceeds balance). The cron costs
+about 0.0136 lREACT per tick. The callback needs a small ETH reserve at the
+callback proxy; a failed callback is still charged.
+
+**Unlatching the hook** (only if a signal was lost). Releasing it needs the
+acknowledger: `vault.setHookAcknowledger(owner)` → `hook.acknowledge(lastId)` →
+`vault.setHookAcknowledger(callback)`.
+
+**Closing an epoch without redeploying.** `emergencyCloseAll` → `reconcile` →
+`marginAccount.applyFunding` → `beginClose` → `reconcilePending` → `unwind` →
+`confirmUnwind` → `recordValue` → `finalize` → users `redeem` →
+`startNextEpoch`. Fork-verified in `contracts/test/EpochSettlementClose.fork.t.sol`.
+
+**Cron-retry guard.** `ArtemisCallback.scheduledCheck` only calls
+`hook.retryLatestTarget()` when confirmed exposure is outside the hook's drift
+band of `latestDesiredTarget`. Without that guard the retry re-emitted an
+identical hedge every cooldown and drained the reactive reserve. After
+finishing a demo, call `reactive.setCronEnabled(false)` to stop the per-tick cost.
+
+## Known gaps
+
+- **Live hook is one commit behind the repo.** The deployed hook was built from
+  `486a499`; HEAD additionally enforces `requestId == nextRequestId - 1` in
+  `acknowledge()` (`WrongSignal`). The creation code matches HEAD minus those two
+  lines byte-for-byte, and it is Sourcify-verified against that source. Hook
+  tests covering `WrongSignal` exercise behaviour the live hook lacks. Closing the
+  gap means redeploying the hook, vault, settlement and adapter (the venue's
+  controller can only be set once), so it is deferred.
+- **`FLOW-01` is partial.** The correlated Active-epoch chain
+  (`HedgeTargetSet → ExposureRequested/HedgeDispatched → ExposureConfirmed →
+  RequestAcknowledged/HedgeSettled`) was recorded live, but its signals came from
+  the cron retry rather than a swap-triggered `_maybeSignal`. See
+  `.decision-log.md` and `predeployment-test-matrix.md`.
+- Reactive funding is manual and the cron is a standing cost.
+- Insolvency freezes exits and claims; a pro-rata recovery snapshot is not built.
+
 ## Repository layout
 
 ```
 contracts/            Foundry project (Solidity 0.8.26) and tests
-  src/                Artemis contracts
-  src/uniperp/        Open-mint venue tokens, price source
-  src-reactive/       Lasna + callback contracts (Solidity 0.8.29)
-  script-artemis/     Deployment and demo scripts
-  script-reactive/    Omni deployment scripts
-  test/, test-reactive/
+  src/                Artemis contracts (+ mocks/, interfaces/, libraries/, types/)
+  src/uniperp/        Venue price source, Chainlink adapter, open-mint test tokens
+  src-reactive/       Lasna reactive + destination callback (Solidity 0.8.29)
+  script/             Self-owned UniPerp venue deployment
+  script-artemis/     Artemis deploy, epoch-2 activation, demo/trigger scripts
+  script-reactive/    Omni reactive + callback deployment
+  test/, test-reactive/   Unit, integration, invariant and fork tests
+  broadcast/          Latest broadcast per script (evidence; history is in git)
 frontend/             Static Next.js 16 app (Privy wallet + viem)
-deployments/          Addresses, blocks, hook salt, evidence references
-docs/                 Demo-mode notes
-scripts/verify.sh     Reproducible checks
+deployments/          Address manifests, exported ABIs (abis/), evidence, preflight snapshot
+scripts/              verify.sh, verify-sources.sh, export-abis.sh, preflight and consistency checks
+docs/fork-demo.md     Live-testnet vs fork demo notes
 DEPENDENCIES.md       Pinned revisions, licenses and provenance
+prd.md, addendum.md, implementation-plan.md, predeployment-test-matrix.md, .decision-log.md
 ```
 
 ## Running checks
@@ -226,32 +338,28 @@ pnpm exec playwright install chromium   # once per machine
 
 This builds and tests both Solidity profiles (including the invariant suites),
 checks formatting, and runs the frontend typecheck, lint, static build and
-browser wallet-flow tests. The UniPerp fork test is opt-in
-because it needs an RPC endpoint:
+browser wallet-flow tests. Fork tests are opt-in because they need an RPC:
 
 ```bash
-RUN_UNIPERP_FORK_TEST=true \
+RUN_UNIPERP_FORK_TEST=true RUN_FORK_TEST=true \
 UNICHAIN_SEPOLIA_RPC_URL=https://sepolia.unichain.org \
-./scripts/verify.sh
+CHAINLINK_ETH_USD=0xd9c93081210dFc33326B2af4C2c11848095E6a9a \
+forge test --match-contract Fork      # run from contracts/
 ```
 
-Source verification and ABIs:
+Other scripts:
 
 ```bash
-./scripts/export-abis.sh
-./scripts/verify-sources.sh all
-./scripts/verify-sources.sh lasna
+./scripts/export-abis.sh              # refresh deployments/abis and its address manifest
+./scripts/verify-sources.sh all       # Sourcify; ctor args are read from creation txs
+./scripts/check-artifact-consistency.sh
+./scripts/preflight-current-venue.sh  # read-only live state snapshot (JSON)
 ```
 
-`export-abis.sh` writes current ABIs and an address manifest to
-`deployments/abis/`. `verify-sources.sh` submits Artemis sources to Sourcify
-where supported; it does not verify upstream venue code.
+`verify-sources.sh` submits Artemis sources only, not upstream venue code. The
+hook line verifies only against its `486a499` source (see Known gaps).
 
-The Demo page's mint and swap buttons are manual, user-driven transactions on
-testnet with mock assets. They create the drift that makes Reactive emit a
-signal; they do not replace the unattended Omni automation.
-
-Frontend setup:
+## Frontend
 
 ```bash
 cd frontend
@@ -260,33 +368,32 @@ pnpm install
 pnpm dev
 ```
 
-Fill in a Privy app/client ID to enable embedded-wallet login; without it the
-app falls back to an injected wallet. With no contract addresses configured the
-UI states that it cannot establish current state instead of showing placeholder
-data.
+- **Addresses and ABIs.** `frontend/.env.example` carries every live address
+  (`NEXT_PUBLIC_*`); `lib/config.ts` parses them and `lib/abis.ts` holds minimal
+  ABIs. All six contract ABIs in `lib/abis.ts` were checked against the compiled
+  ones in `deployments/abis/` (zero mismatches); re-run `export-abis.sh` and the
+  consistency check after any contract change.
+- **Reads/writes.** `lib/client.ts` (viem public client with RPC fallback),
+  `lib/hooks.ts` and `lib/useArtemis.ts` for chain reads, `lib/actions.ts` for
+  user transactions; pages: Overview, LP, Underwriter, Activity, Demo.
+- **Wallet.** Set `NEXT_PUBLIC_PRIVY_APP_ID` for embedded-wallet login; without it
+  the app falls back to an injected wallet. With no addresses configured the UI
+  says it cannot establish state instead of showing placeholders.
+- The Demo page's mint and swap buttons are manual testnet transactions; they
+  create the drift that makes the hook signal and do not replace the unattended
+  Omni automation.
 
 ## Evidence
 
-The current testnet addresses and verified wiring are in
-`deployments/artemis-unichain-sepolia.json` and
-`deployments/reactive-omni-lasna-sepolia.json`. The active stack is the
-November 28 Chainlink-backed redeployment: hook
-`0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040`, relay
-`0x4581BCE8F0BF0593900237Ad4Ac71113559210C7`, and callback
-`0xe04a443Dff07c864254203aCdc97310Aae44ea23`. Epoch 1 has been closed +
-settled (`Settled`, `currentEpoch=1`, `_settlements[1].step=Finalized`, hook
-disarmed, `adapter.paused=true`, `confirmed=0`, `_decreaseShort` `minMargin`
-recovery via `emergencyCloseAll`+`unwind`; `MAX_PRICE_AGE=60`); no redeploy.
-`scripts/check-artifact-consistency.sh` is OK against `deployments/` +
-`frontend/.env.example`. `FLOW-01`/`OPS-01` remain PARTIAL: no fresh
-Active-epoch on-chain Reactive end-to-end smoke test yet.
-The 24-hour freshness window is testnet-only; do not reuse it for mainnet.
+- `deployments/evidence.md` — a historical verified hedge attempt with linked
+  transactions, gas and cross-chain timing caveats (not attributable to the
+  current deployment). `scripts/collect-attempt.sh` assembles the same fields.
+- `.decision-log.md` and `predeployment-test-matrix.md` — live epoch-2
+  activation, the correlated hedge chain with block numbers, the cron-loop
+  finding and fix, source-verification results.
+- `deployments/preflight-current-head.json` — read-only live snapshot.
+- Latest broadcast per script is under `contracts/broadcast/`.
 
-`deployments/evidence.md` records a historical verified hedge attempt with its linked
-transaction hashes, gas and cross-chain timing caveats; `scripts/collect-attempt.sh`
-assembles the same fields for new attempts. `deployments/abis/` contains current
-ABIs. Do not attribute that older evidence to the fresh deployment. Broadcast logs are committed under
-`contracts/broadcast/`.
-
-The current deployment path uses Chainlink's on-chain ETH/USD feed, so it does
-not need a Pyth API key, relayer, or paid update transaction.
+The 24-hour Chainlink freshness window is testnet-only; do not reuse it for
+mainnet. The deployment uses Chainlink's on-chain ETH/USD feed, so it needs no
+Pyth key, relayer or paid update transaction.

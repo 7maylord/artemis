@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-11-30T23:48:03Z",
+  "generatedAt": "2026-12-01T22:25:10Z",
   "chainId": "1301",
-  "destinationBlock": 69230051,
-  "destinationBlockHash": "0xb90658519c77b43aa83faed142a5431dd426286fa9320606feced97b8cf8811d",
-  "lasnaBlock": 9652880,
+  "destinationBlock": 69311480,
+  "destinationBlockHash": "0x841f2a1261e4e488341d18194c9cdd3707e8c6552c816a384b527e60ef3864e8",
+  "lasnaBlock": 9727856,
   "live": {
     "vault": true,
     "adapter": true,
@@ -17,16 +17,16 @@
   },
   "state": {
     "vaultState": "2",
-    "epochId": "1",
+    "epochId": "2",
     "hookActive": "true",
-    "hookOutstanding": "true",
+    "hookOutstanding": "false",
     "adapterPending": "0",
-    "adapterConfirmed": "-67592200221356414 [-6.759e16]",
-    "venueAggregate": "-67592200221356414 [-6.759e16]",
+    "adapterConfirmed": "-110627171013098904 [-1.106e17]",
+    "venueAggregate": "-110627171013098904 [-1.106e17]",
     "reactiveDebt": "0",
-    "callbackRecipient": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
-    "adapterController": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
-    "hookAcknowledger": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92"
+    "callbackRecipient": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9",
+    "adapterController": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9",
+    "hookAcknowledger": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9"
   },
   "caveats": [
     "Read-only; no signature or broadcast. A successful read is not a successful hedge.",

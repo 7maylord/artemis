@@ -224,9 +224,21 @@ contract ArtemisCallback is AbstractCallback {
         } else {
             sink.reconcile();
         }
-        hook.retryLatestTarget();
+        if (_retryOwed()) hook.retryLatestTarget();
         bool closeDue = epochDeadline.epochCloseDue();
         emit ScheduledCheckCompleted(dispatchId_, observedAt_, closeDue, uint64(block.timestamp));
+    }
+
+    /// @dev Cron retry is only for a hedge that was owed but never landed. Once confirmed
+    /// exposure is within the hook's drift band of the desired target, retrying just emits
+    /// an identical signal every cooldown and drains the reactive reserve.
+    function _retryOwed() private view returns (bool) {
+        int256 target = hook.latestDesiredTarget();
+        int256 diff = target - sink.confirmedExposureWad();
+        uint256 drift = diff < 0 ? uint256(-diff) : uint256(diff);
+        (, uint256 bandBps,,) = hook.epochParams(hook.epochId());
+        uint256 base = target < 0 ? uint256(-target) : uint256(target);
+        return drift * 10_000 > base * bandBps;
     }
 
     function _absSignedDifference(uint256 lhs, uint256 rhs) private pure returns (uint256) {

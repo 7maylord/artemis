@@ -39,6 +39,12 @@ interface IEpochDeadline {
 interface IHookAck {
     function acknowledge(uint64 requestId) external;
     function retryLatestTarget() external;
+    function latestDesiredTarget() external view returns (int256);
+    function epochId() external view returns (uint64);
+    function epochParams(uint64 epochId)
+        external
+        view
+        returns (uint256 hedgeRatioBps, uint256 driftBandBps, uint256 criticalDriftBps, uint64 cooldownSeconds);
 }
 
 /// @notice Destination-chain price used solely to bound venue execution.

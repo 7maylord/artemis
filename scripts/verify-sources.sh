@@ -1,75 +1,54 @@
 #!/usr/bin/env bash
-# Verify deployed sources on Sourcify where supported.
-# Only the Artemis contracts are submitted; upstream venues are pinned separately.
+# Verify the live Artemis contracts on Sourcify. Constructor args are read from each
+# contract's deployment transaction (input minus the locally compiled creation code),
+# so they cannot drift from what is actually deployed. Upstream UniPerp is not submitted.
+# Usage: scripts/verify-sources.sh [unichain|lasna|all]
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/contracts"
 
 RPC=https://sepolia.unichain.org
 LASNA=https://lasna-rpc.rnk.dev
-USDC=0xf8462DD6FE30589dAedbDb12BF7217Fdc9E3ab2A
-VETH=0xdcAd467D68c2FCc4726dd48570dBE1A87153B1DE
-POOL_MANAGER=0x00B036B58a818B1BC34d502D3fE730Db729e62AC
-STATE_VIEW=0xc199f1072a74d4e905aba1a84d9a45e2546b6222
-UNIPERP_ROUTER=0xaAe00caB6cEE1FDD883E98dDc86F9B9fdf1483d9
-UNIPERP_PM=0xB58B8A58bc1Eb4C7fa1A2F50E49d363fE6014d8e
-UNIPERP_MARGIN=0x2C7DeD967744fE02865a464EAA708e57b460af50
-UNIPERP_ORACLE=0x0Ba755f3376aAc709b5DAeDF997019F69F5D2c9E
-UNIPERP_HOOK=0xFe66Ae40cec317ec314cD6865fe23D79281e9Ac8
-UNIPERP_POOL_ID=0xe3c55e0cb8d14c08bf34b288ded631d8d6e31a5e9c36cc2c66b05976281c2bae
-CALLBACK_PROXY=0x775c9B990ADe401060B78D0e98684eEf8d2466C1
 OWNER=0xAD6433f3a49eb065e6470F231a3dc3Dee26F0f9d
+USDC=0xFc5699215c669d859B7BCF384e10adf8A17081dE
 
-VENUE=0xcdec0ee8453de24ed927297bb25b577c82e37d45
-ADAPTER=0x4458a9C41dB53c2FC1EAfCCF0656c0C151D3a3cc
-HOOK=0x92A90943bD4f19005454153BCDC808620c2D4040
-VAULT=0x30c693bc41b07c50965821089958938e93f34958
-UNDERWRITER=0x43E300Ee9F73aE6fAA821c6f36Dc96b5BDcECCe8
-PRICE_SOURCE=0x71d366b7218d69043775c212df716927a8e37680
-SETTLEMENT=0x8F668D1fDd38694880da36B0A7924352a107b8b9
-REACTIVE=0x38977CF2979F5040b5Cc660812E1fAF802E15ADc
-CALLBACK=0x22847d2009eC639F821f59C6B4dc8F3171a77AF4
-
-enc() { cast abi-encode "$@"; }
 ver() {
-  local chain=$1 rpc=$2 addr=$3 contract=$4 args=$5
-  local profile=default
+  local chain=$1 rpc=$2 addr=$3 contract=$4 artifact=$5 tx=$6 args=${7:-} profile=default
   case "$contract" in src-reactive/*) profile=reactive ;; esac
-  echo "--- $contract ($addr) chain $chain ---"
-  if [ -n "$args" ]; then
-    FOUNDRY_PROFILE=$profile forge verify-contract --verifier sourcify --chain-id "$chain" \
-      "$addr" "$contract" --constructor-args "$args" 2>&1 | tail -4
-  else
-    FOUNDRY_PROFILE=$profile forge verify-contract --verifier sourcify --chain-id "$chain" \
-      "$addr" "$contract" 2>&1 | tail -4
+  if [ -n "$tx" ]; then
+    args=$(python3 - "$rpc" "$tx" "$artifact" <<'PY'
+import json,subprocess,sys
+rpc,tx,art=sys.argv[1:4]
+inp=json.loads(subprocess.check_output(['cast','tx',tx,'--json','--rpc-url',rpc]))['input']
+code=json.load(open(art))['bytecode']['object'].replace('0x','')
+i=inp.find('0x'+code) if inp.startswith('0x'+code) else inp.find(code)
+if i<0: sys.exit('creation code not found in tx input (artifact stale? run forge build)')
+print('0x'+inp[i+len(code):])
+PY
+) || { echo "--- $contract ($addr): $args"; return 1; }
   fi
+  echo "--- $contract ($addr) chain $chain ---"
+  FOUNDRY_PROFILE=$profile forge verify-contract --verifier sourcify --chain-id "$chain" \
+    "$addr" "$contract" --constructor-args "$args" 2>&1 | tail -4
 }
 
 case "${1:-}" in
   ""|all|unichain)
-    key=$(python3 - "$USDC" "$VETH" "$UNIPERP_HOOK" <<'PY'
-import sys
-a,b,h=sys.argv[1:4]
-c0,c1=(a,b) if a.lower()<b.lower() else (b,a)
-print(f"({c0},{c1},3000,60,{h})")
-PY
-)
-    keyenc=$(cast abi-encode "f((address,address,uint24,int24,address))" "$key")
-    ver 1301 "$RPC" "$VENUE" src/UniPerpVenue.sol:UniPerpVenue "$(enc 'f(address,address,address,address,address,address,address,(address,address,uint24,int24,address),uint256)' "$USDC" "$UNIPERP_ROUTER" "$UNIPERP_PM" "$UNIPERP_MARGIN" "$UNIPERP_ORACLE" "$OWNER" "$OWNER" "$key" "$(python3 -c 'print(10**18)')")"
-    marketId=$(python3 -c "print(int('$UNIPERP_POOL_ID',16))")
-    ver 1301 "$RPC" "$ADAPTER" src/UniPerpHedgeAdapter.sol:UniPerpHedgeAdapter "$(enc 'f(address,address,uint256,address,address,address)' "$USDC" "$VENUE" "$marketId" "$OWNER" "$OWNER" "$OWNER")"
-    ver 1301 "$RPC" "$HOOK" src/ArtemisHook.sol:ArtemisHook "$(enc 'f(address,address,address,address)' "$POOL_MANAGER" "$STATE_VIEW" "$OWNER" "$OWNER")"
-    ver 1301 "$RPC" "$VAULT" src/ArtemisVault.sol:ArtemisVault "$(enc 'f(address,address,address,address)' "$USDC" "$ADAPTER" "$HOOK" "$OWNER")"
-    ver 1301 "$RPC" "$UNDERWRITER" src/UnderwriterVault.sol:UnderwriterVault "$(enc 'f(address,address)' "$USDC" "$OWNER")"
-    ver 1301 "$RPC" "$PRICE_SOURCE" src/uniperp/UniPerpPriceSource.sol:UniPerpPriceSource "$(enc 'f(address,bytes32)' "$UNIPERP_ORACLE" "$UNIPERP_POOL_ID")"
-    ver 1301 "$RPC" "$SETTLEMENT" src/EpochSettlement.sol:EpochSettlement "$(enc 'f(address,address,address,address,address)' "$VAULT" "$ADAPTER" "$UNDERWRITER" "$PRICE_SOURCE" "$OWNER")"
-    ver 1301 "$RPC" "$CALLBACK" src-reactive/ArtemisCallback.sol:ArtemisCallback "$(enc 'f(address,address,address,address,address)' "$CALLBACK_PROXY" "$REACTIVE" "$ADAPTER" "$VAULT" "$HOOK")"
-    ;;
-  lasna)
-    ver 5318007 "$LASNA" "$REACTIVE" src-reactive/ArtemisReactive.sol:ArtemisReactive "$(enc 'f(uint256,address,address,uint256,uint64)' 1301 "$HOOK" "$ADAPTER" 1301 1)"
-    ;;
-  *)
-    echo "usage: $0 [unichain|lasna|all]" >&2
-    exit 1
+    ver 1301 "$RPC" 0xa0Cee2ae27e944Fe4D7fbDeC01E0bef55F5E7b68 src/UniPerpVenue.sol:UniPerpVenue out/UniPerpVenue.sol/UniPerpVenue.json 0x527b3215d59a78be53dbbb9c2e6d6eb89457e594aa8a3aae552bb2255dad3f5b
+    ver 1301 "$RPC" 0xbA48e32c771590143d9E46E86a92e3396b2f2C61 src/UniPerpHedgeAdapter.sol:UniPerpHedgeAdapter out/UniPerpHedgeAdapter.sol/UniPerpHedgeAdapter.json 0x4a205ecd63faf060b3e1d3b2b6e7d16ea40346c8fa5520a88565bfa53558a2cc
+    # NOTE: live hook = HEAD minus WrongSignal (built from 486a499); verifies only with that source, otherwise "creation code not found".
+    ver 1301 "$RPC" 0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040 src/ArtemisHook.sol:ArtemisHook out/ArtemisHook.sol/ArtemisHook.json 0x50f9ef3d49a23f98f754ac835699640e6e9422b7e1ce1d9da53a8e18026fedb1
+    ver 1301 "$RPC" 0x3867317b236d8162Eaf5f731208f544549B20920 src/ArtemisVault.sol:ArtemisVault out/ArtemisVault.sol/ArtemisVault.json 0x8854edbfccae7bf1221198a733a1eb254b7985b18c4fab9759138b642f7dcb35
+    ver 1301 "$RPC" 0xb99cA4BC0AA34850D4184F5E0122b49f406402C6 src/uniperp/UniPerpPriceSource.sol:UniPerpPriceSource out/UniPerpPriceSource.sol/UniPerpPriceSource.json 0x0857608bbf216a960f892e66ac45100a9d582f3ca192253bb7cfe4d32acc9391
+    ver 1301 "$RPC" 0x8a1665889D026914Ec1aA9b1E6Cf481A15446625 src/EpochSettlement.sol:EpochSettlement out/EpochSettlement.sol/EpochSettlement.json 0xaf41e48227b2f4b583990b0e773c4838af5974ad0348e2203b137a8bacbdfe63
+    # creation tx 0xece3535e… (broadcast receipt); constructor is (usdc, owner) per DeployArtemis.s.sol
+    ver 1301 "$RPC" 0xAC061839e7660b843B83836156146B01942d2B50 src/UnderwriterVault.sol:UnderwriterVault "" "" "$(cast abi-encode 'f(address,address)' "$USDC" "$OWNER")"
+    ver 1301 "$RPC" 0x0E9c9D1d2377A0820DE372537640c864e96d00b9 src-reactive/ArtemisCallback.sol:ArtemisCallback out-reactive/ArtemisCallback.sol/ArtemisCallback.json 0x0bc6cf32af7884ad1a417ec0e2fd8597f71b669a0631989d4c705d5be865ba7b
     ;;
 esac
+case "${1:-}" in
+  ""|all|lasna)
+    ver 5318007 "$LASNA" 0x4581BCE8F0BF0593900237Ad4Ac71113559210C7 src-reactive/ArtemisReactive.sol:ArtemisReactive out-reactive/ArtemisReactive.sol/ArtemisReactive.json 0xbdbb64a36005c69eceee20b17328488eb2222f96f26bad1f442a06800d4023a8
+    ;;
+esac
+case "${1:-}" in ""|all|unichain|lasna) ;; *) echo "usage: $0 [unichain|lasna|all]" >&2; exit 1 ;; esac

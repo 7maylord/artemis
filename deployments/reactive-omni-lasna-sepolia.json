@@ -26,13 +26,14 @@
   "destination": {
     "chain": "Unichain Sepolia",
     "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
-    "artemisCallback": "0xe04a443Dff07c864254203aCdc97310Aae44ea23",
-    "deploymentTransaction": "0x25544c1a2304408cf6ce61b218355b5f0143aaf2a5e7e73560038fea20808fe1",
-    "callbackFundingEth": "0.01",
+    "artemisCallback": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9",
+    "deploymentTransaction": "0x0bc6cf32af7884ad1a417ec0e2fd8597f71b669a0631989d4c705d5be865ba7b",
+    "callbackFundingEth": "0.002",
     "callbackGasLimit": 2500000,
     "executionPriceSource": "0xb99cA4BC0AA34850D4184F5E0122b49f406402C6",
     "maxExecutionPriceAgeSeconds": 86400,
-    "callbackSender": "0x4581BCE8F0BF0593900237Ad4Ac71113559210C7"
+    "callbackSender": "0x4581BCE8F0BF0593900237Ad4Ac71113559210C7",
+    "_note": "2026-12-01: callback redeployed with cron-retry guard (skips hook.retryLatestTarget when confirmed exposure is within the hook drift band of latestDesiredTarget). Previous callback 0xe04a443D\u2026a44ea23 retired."
   },
   "operationalNotes": [
     "Reactive debt blocks react(); monitor debt and call coverDebt() after funding. A cron subscription will exhaust a small reserve over time.",
@@ -48,8 +49,8 @@
     "endToEnd": "not yet re-proven on this fresh stack; deployments/evidence.md is historical evidence for the superseded stack only"
   },
   "verifiedCallbackWiring": {
-    "reactive.callbackRecipient": "0xe04a443Dff07c864254203aCdc97310Aae44ea23",
-    "adapter.controller": "0xe04a443Dff07c864254203aCdc97310Aae44ea23",
-    "hook.acknowledger": "0xe04a443Dff07c864254203aCdc97310Aae44ea23"
+    "reactive.callbackRecipient": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9",
+    "adapter.controller": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9",
+    "hook.acknowledger": "0x0E9c9D1d2377A0820DE372537640c864e96d00b9"
   }
 }

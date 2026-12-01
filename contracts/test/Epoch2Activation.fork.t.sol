@@ -65,7 +65,11 @@ contract Epoch2ActivationForkTest is Test {
 
     function test_epoch2_activate_and_first_hedge() public {
         if (!vm.envOr("RUN_FORK_TEST", false)) vm.skip(true);
-        vm.createSelectFork(vm.envOr("UNICHAIN_SEPOLIA_RPC_URL", string("https://sepolia.unichain.org")));
+        // pinned just before the live epoch-2 activation (first tx at block 69300647)
+        vm.createSelectFork(
+            vm.envOr("UNICHAIN_SEPOLIA_RPC_URL", string("https://sepolia.unichain.org")),
+            vm.envOr("FORK_BLOCK", uint256(69300640))
+        );
 
         (address c0, address c1) = USDC < VETH ? (USDC, VETH) : (VETH, USDC);
         PoolKey memory key = PoolKey({
