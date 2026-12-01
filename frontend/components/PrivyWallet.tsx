@@ -100,11 +100,9 @@ function PrivyInner({ children }: { children: ReactNode }) {
 
 export function PrivyWalletProvider({ children }: { children: ReactNode }) {
   const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
-  const clientId = process.env.NEXT_PUBLIC_PRIVY_CLIENT_ID;
   return (
     <PrivyProvider
       appId={appId ?? ""}
-      clientId={clientId}
       config={{
         embeddedWallets: { ethereum: { createOnLogin: "users-without-wallets" } },
         loginMethods: ["email", "wallet"],
