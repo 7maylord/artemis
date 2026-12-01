@@ -276,6 +276,10 @@ Source verification and ABIs:
 `deployments/abis/`. `verify-sources.sh` submits Artemis sources to Sourcify
 where supported; it does not verify upstream venue code.
 
+The Demo page's mint and swap buttons are manual, user-driven transactions on
+testnet with mock assets. They create the drift that makes Reactive emit a
+signal; they do not replace the unattended Omni automation.
+
 Frontend setup:
 
 ```bash

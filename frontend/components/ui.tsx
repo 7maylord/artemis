@@ -47,6 +47,7 @@ const links = [
   { href: "/lp", label: "LP" },
   { href: "/underwriter", label: "Underwriter" },
   { href: "/activity", label: "Activity" },
+  { href: "/demo", label: "Demo" },
 ];
 
 export function Chrome({ children }: { children: ReactNode }) {

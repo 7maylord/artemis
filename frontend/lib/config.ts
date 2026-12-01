@@ -26,6 +26,8 @@ export const addresses = {
   hook: address(process.env.NEXT_PUBLIC_HOOK_ADDRESS),
   reactive: address(process.env.NEXT_PUBLIC_ARTEMIS_REACTIVE),
   callback: address(process.env.NEXT_PUBLIC_ARTEMIS_CALLBACK),
+  veth: address(process.env.NEXT_PUBLIC_VETH_ADDRESS),
+  poolSwapTest: address(process.env.NEXT_PUBLIC_POOL_SWAP_TEST_ADDRESS),
 };
 
 export const deploymentBlock = (() => {
