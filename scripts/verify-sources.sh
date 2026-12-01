@@ -45,8 +45,8 @@ ver() {
   fi
 }
 
-case $1 in
-  $( [ -z "${1:-}" ] && echo "" )|all|unichain)
+case "${1:-}" in
+  ""|all|unichain)
     key=$(python3 - "$USDC" "$VETH" "$UNIPERP_HOOK" <<'PY'
 import sys
 a,b,h=sys.argv[1:4]
