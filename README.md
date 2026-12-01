@@ -12,7 +12,8 @@ shows.
 **Status (testnet only, mock assets):** epoch 2 is `Active` with a confirmed
 `-0.1106 ETH` short on the venue; all nine Artemis contracts are verified on
 Sourcify; the Reactive Omni relay and callback drive the hedge unattended. See
-[Live deployment](#live-deployment) and [Known gaps](#known-gaps).
+[Live deployment](#live-deployment); follow-up work is in
+`docs/future-implementation-plan.md`.
 
 ## What it does
 
@@ -292,23 +293,6 @@ band of `latestDesiredTarget`. Without that guard the retry re-emitted an
 identical hedge every cooldown and drained the reactive reserve. After
 finishing a demo, call `reactive.setCronEnabled(false)` to stop the per-tick cost.
 
-## Known gaps
-
-- **Live hook is one commit behind the repo.** The deployed hook was built from
-  `486a499`; HEAD additionally enforces `requestId == nextRequestId - 1` in
-  `acknowledge()` (`WrongSignal`). The creation code matches HEAD minus those two
-  lines byte-for-byte, and it is Sourcify-verified against that source. Hook
-  tests covering `WrongSignal` exercise behaviour the live hook lacks. Closing the
-  gap means redeploying the hook, vault, settlement and adapter (the venue's
-  controller can only be set once), so it is deferred.
-- **`FLOW-01` is partial.** The correlated Active-epoch chain
-  (`HedgeTargetSet → ExposureRequested/HedgeDispatched → ExposureConfirmed →
-  RequestAcknowledged/HedgeSettled`) was recorded live, but its signals came from
-  the cron retry rather than a swap-triggered `_maybeSignal`. See
-  `.decision-log.md` and `predeployment-test-matrix.md`.
-- Reactive funding is manual and the cron is a standing cost.
-- Insolvency freezes exits and claims; a pro-rata recovery snapshot is not built.
-
 ## Repository layout
 
 ```
@@ -324,7 +308,7 @@ contracts/            Foundry project (Solidity 0.8.26) and tests
 frontend/             Static Next.js 16 app (Privy wallet + viem)
 deployments/          Address manifests, exported ABIs (abis/), evidence, preflight snapshot
 scripts/              verify.sh, verify-sources.sh, export-abis.sh, preflight and consistency checks
-docs/fork-demo.md     Live-testnet vs fork demo notes
+docs/                 fork-demo.md (demo modes), future-implementation-plan.md
 DEPENDENCIES.md       Pinned revisions, licenses and provenance
 prd.md, addendum.md, implementation-plan.md, predeployment-test-matrix.md, .decision-log.md
 ```
@@ -357,7 +341,7 @@ Other scripts:
 ```
 
 `verify-sources.sh` submits Artemis sources only, not upstream venue code. The
-hook line verifies only against its `486a499` source (see Known gaps).
+hook line verifies only against its `486a499` source (see `docs/future-implementation-plan.md`).
 
 ## Frontend
 
