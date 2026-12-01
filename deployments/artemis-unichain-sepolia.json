@@ -41,8 +41,8 @@
     "underwriter.settlement": "EpochSettlement"
   },
   "verifiedCallbackWiring": {
-    "adapter.controller": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92",
-    "hook.acknowledger": "0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92"
+    "adapter.controller": "0xe04a443Dff07c864254203aCdc97310Aae44ea23",
+    "hook.acknowledger": "0xe04a443Dff07c864254203aCdc97310Aae44ea23"
   },
   "note": "Testnet deployment against a self-deployed UniPerp venue with mock assets. Chainlink freshness is explicitly 24 hours for this testnet only; mainnet requires a separately reviewed tighter bound."
 }

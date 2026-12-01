@@ -99,21 +99,6 @@ The activity view and evidence report, for each request, target versus confirmed
 exposure, unhedged exposure at the signal and confirmation, and the four
 timestamps `origin → react → callback → confirmed`. This makes the value of the
 automation auditable as risk reduction rather than merely as a rebalance.
-
-### Time-aware hedge improvement
-
-The submitted baseline uses one drift band and cooldown. Artemis uses a separately configured **critical-drift threshold**: ordinary
-drift continues to respect the cooldown, while a materially larger exposure
-deviation can request one prompt protective adjustment. Parameters are bounded
-and snapshotted for each epoch, so an operator cannot silently weaken active
-coverage. This is intended to reduce time unhedged during sharp inventory shifts,
-not to promise an execution time.
-
-The activity view and evidence report, for each request, target versus
-confirmed exposure, unhedged exposure at the signal and confirmation, and the
-four timestamps `origin → react → callback → confirmed`. This makes the value of
-the automation auditable as risk reduction rather than merely as a rebalance.
-
 ## How Reactive Omni helps
 
 Reactive Network provides cross-chain event handling without an Artemis-run
@@ -144,20 +129,6 @@ withholds 80k + 50k for accounting/settlement, and the configured limit is
 2.5M. The reactive contract is funded with 5 lREACT; the destination callback
 holds 0.01 ETH. A failed callback is still charged, so these reserves are
 monitored.
-
-### Latency reporting, not an SLA
-
-Reactive Omni's approximate one-second blocks and instant finality describe one
-part of the automation path, not the end-to-end hedge time. Origin inclusion,
-cross-chain event propagation, callback scheduling, destination inclusion, and
-venue execution add their own delay. Artemis therefore reports stage durations
-and the end-to-end signal-to-confirmed-exposure duration from recorded testnet
-attempts, together with sample size, failures, and clock-comparability caveats.
-
-These figures are testnet observations, **not a production latency SLA**. A
-production SLA would require a defined start/end event, an availability or
-percentile target, measurement method, scope/exclusions, and a remedy for a
-missed commitment; Artemis makes no such promise.
 
 ### Latency reporting, not an SLA
 
@@ -301,8 +272,14 @@ The current testnet addresses and verified wiring are in
 `deployments/reactive-omni-lasna-sepolia.json`. The active stack is the
 November 28 Chainlink-backed redeployment: hook
 `0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040`, relay
-`0xa451F452055351dE4745619414FDA08f1175C3a6`, and callback
-`0xFddB2d471afC3a7DEE05A50c2D72F0Fe9b93DA92`. Epoch 1 is active.
+`0x4581BCE8F0BF0593900237Ad4Ac71113559210C7`, and callback
+`0xe04a443Dff07c864254203aCdc97310Aae44ea23`. Epoch 1 has been closed +
+settled (`Settled`, `currentEpoch=1`, `_settlements[1].step=Finalized`, hook
+disarmed, `adapter.paused=true`, `confirmed=0`, `_decreaseShort` `minMargin`
+recovery via `emergencyCloseAll`+`unwind`; `MAX_PRICE_AGE=60`); no redeploy.
+`scripts/check-artifact-consistency.sh` is OK against `deployments/` +
+`frontend/.env.example`. `FLOW-01`/`OPS-01` remain PARTIAL: no fresh
+Active-epoch on-chain Reactive end-to-end smoke test yet.
 The 24-hour freshness window is testnet-only; do not reuse it for mainnet.
 
 `deployments/evidence.md` records a historical verified hedge attempt with its linked
