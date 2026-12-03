@@ -309,8 +309,6 @@ frontend/             Static Next.js 16 app (Privy wallet + viem)
 deployments/          Address manifests, exported ABIs (abis/), evidence, preflight snapshot
 scripts/              verify.sh, verify-sources.sh, export-abis.sh, preflight and consistency checks
 docs/                 fork-demo.md (demo modes), future-implementation-plan.md
-DEPENDENCIES.md       Pinned revisions, licenses and provenance
-prd.md, addendum.md, implementation-plan.md, predeployment-test-matrix.md, .decision-log.md
 ```
 
 ## Running checks
@@ -373,14 +371,29 @@ pnpm dev
   create the drift that makes the hook signal and do not replace the unattended
   Omni automation.
 
+## Submission
+
+- **Repository:** https://github.com/7maylord/artemis
+- **Deployed contracts:** Unichain Sepolia (1301) and Reactive Lasna (5318007) address tables above; all 9 verified on Sourcify (`scripts/verify-sources.sh`).
+- **Full loop, epoch 2 (Unichain Sepolia, blocks 69301184 to 69301296):**
+
+| Step | Block | Tx |
+| --- | --- | --- |
+| Origin: `HedgeTargetSet` (hook signal) | 69301184 | `0xe383c9798de98bf4d5877fe5d00593226351d0207164e0d1e7a013b6f516d910` |
+| Reactive callback: `ExposureRequested` + `HedgeDispatched` | 69301186 | `0xc793684377d688f53b351a646f059d2a37bff80bd4771c96f46f6395c3a29cab` |
+| Venue confirms: `ExposureConfirmed` | 69301294 | `0x618775746a356b34e4ba3fa2a6c64b03cf7587ff2a8dc30e2445e247e70e9cb8` |
+| Hook acknowledged: `RequestAcknowledged` + `HedgeSettled` | 69301296 | `0x999bf02ae5d962b38339e92461dbddc178c63c220b9be28302a8b52773f6b387` |
+
+  This chain was cron-driven (`retryLatestTarget`), not swap-driven; see
+  `docs/future-implementation-plan.md`. An earlier swap-driven loop is in `deployments/evidence.md`.
+- **Demo video (under 3 minutes):** add link here.
+
 ## Evidence
 
 - `deployments/evidence.md` — a historical verified hedge attempt with linked
   transactions, gas and cross-chain timing caveats (not attributable to the
   current deployment). `scripts/collect-attempt.sh` assembles the same fields.
-- `.decision-log.md` and `predeployment-test-matrix.md` — live epoch-2
-  activation, the correlated hedge chain with block numbers, the cron-loop
-  finding and fix, source-verification results.
+- The Submission table above — the live epoch-2 hedge chain with block numbers.
 - `deployments/preflight-current-head.json` — read-only live snapshot.
 - Latest broadcast per script is under `contracts/broadcast/`.
 
