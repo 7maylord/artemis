@@ -39,32 +39,35 @@ export default function ActivityPage() {
     const latest = await client.getBlockNumber();
     const from = deploymentBlock > 0 ? BigInt(deploymentBlock) : latest - 2_000n > 0n ? latest - 2_000n : 0n;
 
-    const results = await Promise.all(
-      eventDefs.map(async (def) => {
-        const address = addresses[def.key];
-        if (!address) return null;
-        const page = await fetchLogsBounded({
-          address,
-          event: parseAbiItem(def.signature) as ReturnType<typeof parseAbiItem> as never,
-          fromBlock: from,
-          toBlock: latest,
-          chunkSize: 2_000,
-          maxChunks: 10,
-        });
-        const rows: Row[] = (page.logs as unknown as Array<{
-          blockNumber: bigint | null;
-          transactionHash: `0x${string}` | null;
-          args?: Record<string, unknown>;
-        }>).map((log) => ({
-          label: def.label,
-          address,
-          blockNumber: log.blockNumber ?? 0n,
-          txHash: log.transactionHash ?? "0x",
-          args: log.args ?? {},
-        }));
-        return { rows, error: page.error };
-      }),
-    );
+    // Sequential (not Promise.all) to avoid bursting the RPC and triggering `429`.
+    const results: Array<{ rows: Row[]; error: string | null } | null> = [];
+    for (const def of eventDefs) {
+      const address = addresses[def.key];
+      if (!address) {
+        results.push(null);
+        continue;
+      }
+      const page = await fetchLogsBounded({
+        address,
+        event: parseAbiItem(def.signature) as ReturnType<typeof parseAbiItem> as never,
+        fromBlock: from,
+        toBlock: latest,
+        chunkSize: 1_000,
+        maxChunks: 4,
+      });
+      const rows: Row[] = (page.logs as unknown as Array<{
+        blockNumber: bigint | null;
+        transactionHash: `0x${string}` | null;
+        args?: Record<string, unknown>;
+      }>).map((log) => ({
+        label: def.label,
+        address,
+        blockNumber: log.blockNumber ?? 0n,
+        txHash: log.transactionHash ?? "0x",
+        args: log.args ?? {},
+      }));
+      results.push({ rows, error: page.error });
+    }
 
     const rows = results.flatMap((r) => r?.rows ?? []).sort((a, b) => Number(b.blockNumber - a.blockNumber));
     const errors = results.map((r) => r?.error).filter((e): e is string => Boolean(e));
@@ -78,13 +81,13 @@ export default function ActivityPage() {
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Activity</h1>
-          <p className="mt-1 text-sm text-zinc-500">Correlated on-chain events with explorer links.</p>
+          <h1 className="page-title">Activity</h1>
+          <p className="mt-1 text-sm text-mute">Correlated on-chain events with explorer links.</p>
         </div>
         <button
           type="button"
           onClick={refresh}
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700"
+          className="btn btn-sm"
         >
           Refresh
         </button>
@@ -104,22 +107,22 @@ export default function ActivityPage() {
           <Stat label="Latest block" value={data ? data.latest.toString() : "—"} />
           <Stat label="Events shown" value={data ? String(data.rows.length) : "—"} />
         </div>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-sm text-mute">
           Reads are bounded by the deployment block and chunked; partial results are labelled rather than hidden.
         </p>
       </Panel>
 
       <Panel title="Recent events">
-        {data && data.rows.length === 0 ? <p className="text-sm text-zinc-500">No events in the indexed range.</p> : null}
-        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {data && data.rows.length === 0 ? <p className="text-sm text-mute">No events in the indexed range.</p> : null}
+        <ul className="divide-y divide-line">
           {(data?.rows ?? []).map((row, index) => (
             <li key={`${row.txHash}-${index}`} className="grid gap-2 py-3 sm:grid-cols-[150px_110px_1fr]">
               <div className="text-sm font-medium">{row.label}</div>
-              <div className="text-xs text-zinc-500">block {row.blockNumber.toString()}</div>
+              <div className="text-sm text-mute">block {row.blockNumber.toString()}</div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono">
                 {Object.entries(row.args).map(([key, value]) => (
                   <span key={key}>
-                    <span className="font-sans text-zinc-400">{key}:</span> {text(value)}
+                    <span className="font-sans text-mute">{key}:</span> {text(value)}
                   </span>
                 ))}
                 <a className="underline" href={txUrl(row.txHash)} target="_blank" rel="noreferrer">
@@ -137,7 +140,7 @@ export default function ActivityPage() {
       <AttemptsPanel />
 
       <Panel title="Automation health" note="external dependencies">
-        <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <ul className="space-y-2 text-sm text-mute">
           <li>Oracle freshness: unknown from the browser when no public payload is published; the UI never signs automation.</li>
           <li>
             Reactive contract (Lasna): <span className="font-mono">{addresses.reactive ?? "not configured"}</span>
@@ -166,11 +169,11 @@ function AttemptsPanel() {
   return (
     <Panel title="Hedge attempts" note="signal-time inventory used for unhedged estimates">
       {error ? <Banner kind="warn">Could not load attempt data: {error}</Banner> : null}
-      {loading && !data ? <p className="text-sm text-zinc-500">Loading attempts…</p> : null}
-      {data && data.length === 0 ? <p className="text-sm text-zinc-500">No hedge attempts indexed yet.</p> : null}
+      {loading && !data ? <p className="text-sm text-mute">Loading attempts…</p> : null}
+      {data && data.length === 0 ? <p className="text-sm text-mute">No hedge attempts indexed yet.</p> : null}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="text-zinc-500">
+          <thead className="text-mute">
             <tr>
               <th className="py-2">Request</th>
               <th>Target</th>
@@ -186,7 +189,7 @@ function AttemptsPanel() {
           </thead>
           <tbody className="font-mono">
             {(data ?? []).map((a) => (
-              <tr key={a.requestId.toString()} className="border-t border-zinc-100 dark:border-zinc-800">
+              <tr key={a.requestId.toString()} className="border-t border-line">
                 <td className="py-2">{a.requestId.toString() || "—"}</td>
                 <td>{a.targetWad === null ? "—" : formatWad(a.targetWad)}</td>
                 <td>{a.confirmedWad === null ? "pending" : formatWad(a.confirmedWad)}</td>
@@ -209,7 +212,7 @@ function AttemptsPanel() {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-zinc-500">
+      <p className="mt-3 text-sm text-mute">
         Timestamps come from three chains and are not clock-synchronised. These are observations, not a latency SLA.
         Unhedged-at-confirmation is measured against signal-time inventory.
       </p>

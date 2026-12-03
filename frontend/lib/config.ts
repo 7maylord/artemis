@@ -1,6 +1,8 @@
 // Browser-safe configuration. Only NEXT_PUBLIC_ variables are readable here.
 // No privileged keys belong in this module or anywhere in the frontend.
 
+import { getAddress } from "viem";
+
 export const CHAIN_ID = 1301;
 export const EXPLORER = "https://sepolia.uniscan.xyz";
 
@@ -14,7 +16,12 @@ export const LASNA_RPC = "https://lasna-rpc.rnk.dev";
 
 function address(value: string | undefined): `0x${string}` | null {
   if (!value || !/^0x[0-9a-fA-F]{40}$/.test(value.trim())) return null;
-  return value.trim() as `0x${string}`;
+  try {
+    // Normalize to EIP-55 checksum; viem rejects mixed-case addresses with an invalid checksum.
+    return getAddress(value.trim());
+  } catch {
+    return null;
+  }
 }
 
 export const addresses = {

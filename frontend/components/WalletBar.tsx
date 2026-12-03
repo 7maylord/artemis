@@ -11,14 +11,14 @@ export function WalletBar() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {!privyEnabled && !available ? (
           <Banner kind="warn">No injected wallet detected. Reads still work; transactions need a browser wallet.</Banner>
         ) : null}
         <button
           type="button"
           onClick={() => void connect()}
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-white dark:text-zinc-900"
+          className="btn btn-primary"
         >
           {account ? shortAddress(account) : privyEnabled ? "Sign in with Privy" : "Connect wallet"}
         </button>
@@ -26,12 +26,12 @@ export function WalletBar() {
           <button
             type="button"
             onClick={() => void switchChain()}
-            className="rounded-lg border border-amber-400 px-4 py-2 text-sm font-medium text-amber-800 dark:text-amber-200"
+            className="btn btn-warn"
           >
             Switch to Unichain Sepolia
           </button>
         ) : null}
-        {account && !wrongChain ? <span className="text-xs text-emerald-600">Correct network</span> : null}
+        {account && !wrongChain ? <span className="text-xs text-hedge">Correct network</span> : null}
       </div>
 
       {error ? (
@@ -44,7 +44,7 @@ export function WalletBar() {
       ) : null}
 
       {pending.length > 0 ? (
-        <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm dark:border-sky-800 dark:bg-sky-950">
+        <div className="rounded-md border-l-4 border-hedge bg-hedge/15 p-3 text-[0.95rem]">
           <div className="font-medium">Pending / recent transactions</div>
           <ul className="mt-2 space-y-1">
             {pending.map((tx) => (
@@ -56,7 +56,7 @@ export function WalletBar() {
               </li>
             ))}
           </ul>
-          <div className="mt-2 text-xs text-zinc-500">
+          <div className="mt-2 text-sm text-mute">
             Hashes survive reload. Check status on{" "}
             <a className="underline" href={EXPLORER} target="_blank" rel="noreferrer">
               the explorer

@@ -57,6 +57,35 @@ export type LogPage = {
   lastBlock: bigint;
 };
 
+
+const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function isRateLimit(e: unknown): boolean {
+  const m = e instanceof Error ? e.message.toLowerCase() : String(e).toLowerCase();
+  return m.includes("429") || m.includes("rate limit") || m.includes("too many requests") || m.includes("exceeded");
+}
+
+async function getLogsWithRetry(
+  client: ReturnType<typeof getPublicClient>,
+  params: { address: Address; event: AbiEvent; fromBlock: bigint; toBlock: bigint },
+  attempts = 4,
+): Promise<Log[]> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await client.getLogs(params);
+    } catch (e) {
+      lastErr = e;
+      if (isRateLimit(e) && i < attempts - 1) {
+        await delay(400 * 2 ** i); // bounded exponential backoff on 429
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr;
+}
+
 /**
  * Deployment-block-bounded, chunked log reads. Bounds the work per poll so an
  * RPC that throttles cannot stall the whole UI, and returns partial results
@@ -71,8 +100,8 @@ export async function fetchLogsBounded(params: {
   maxChunks?: number;
 }): Promise<LogPage> {
   const client = getPublicClient();
-  const chunkSize = BigInt(params.chunkSize ?? 2_000);
-  const maxChunks = params.maxChunks ?? 10;
+  const chunkSize = BigInt(Math.min(params.chunkSize ?? 1_000, 1_000));
+  const maxChunks = params.maxChunks ?? 4;
   const logs: Log[] = [];
   let cursor = params.fromBlock;
   let chunks = 0;
@@ -81,7 +110,7 @@ export async function fetchLogsBounded(params: {
   while (cursor <= params.toBlock && chunks < maxChunks) {
     const end = cursor + chunkSize - 1n > params.toBlock ? params.toBlock : cursor + chunkSize - 1n;
     try {
-      const page = await client.getLogs({
+      const page = await getLogsWithRetry(client, {
         address: params.address,
         event: params.event,
         fromBlock: cursor,
@@ -94,6 +123,8 @@ export async function fetchLogsBounded(params: {
     }
     cursor = end + 1n;
     chunks += 1;
+    // Gentle pacing to avoid `429` rate limits on shared/public RPCs.
+    if (cursor <= params.toBlock && chunks < maxChunks) await delay(150);
   }
 
   return { logs, error, lastBlock: cursor - 1n };

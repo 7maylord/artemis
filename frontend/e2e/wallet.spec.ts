@@ -36,8 +36,8 @@ const fakeProvider = `
 test("reports when contracts are not configured", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Contracts are not configured", { exact: false })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Strategy overview" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Epoch" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Strategy overview", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Epoch", exact: true })).toBeVisible();
 });
 
 test("connects, detects the wrong chain, and switches network", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { encodeFunctionData } from "viem";
+import { encodeFunctionData, getAddress } from "viem";
 import type { Address } from "viem";
 
 export const OPEN_MINT_ABI = [
@@ -80,7 +80,7 @@ export const approveSpend = (token: Address, spender: Address, amount: bigint) =
       },
     ] as const,
     functionName: "approve",
-    args: [spender, amount],
+    args: [getAddress(spender), amount],
   });
 
 export const mintTestToken = (token: Address, to: Address, amount: bigint) =>

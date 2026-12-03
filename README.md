@@ -360,6 +360,12 @@ pnpm dev
 - **Reads/writes.** `lib/client.ts` (viem public client with RPC fallback),
   `lib/hooks.ts` and `lib/useArtemis.ts` for chain reads, `lib/actions.ts` for
   user transactions; pages: Overview, LP, Underwriter, Activity, Demo.
+- **Onboarding.** The Overview page explains the product to a first-time visitor:
+  an interactive *Moon Dial* (`components/MoonDial.tsx`, standard concentrated-liquidity
+  math, labelled as an illustration) shows the ETH price risk a plain LP carries versus an
+  Artemis LP, an *epoch track* (`components/EpochTrack.tsx`) highlights the live on-chain
+  stage ("you are here") and repeats on the LP and underwriter desks, followed by role
+  descriptions, the cross-chain hedge path with live target/confirmed exposure, and a glossary.
 - **Wallet.** Set `NEXT_PUBLIC_PRIVY_APP_ID` for embedded-wallet login; without it
   the app falls back to an injected wallet. With no addresses configured the UI
   says it cannot establish state instead of showing placeholders.

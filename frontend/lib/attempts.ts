@@ -45,10 +45,10 @@ async function readBounded(
 ) {
   if (!address) return [] as Array<Record<string, unknown> & { transactionHash: `0x${string}` }>;
   const client = lasna ? getLasnaClient() : getPublicClient();
-  const chunk = BigInt(2_000);
+  const chunk = BigInt(1_000);
   const all: Array<Record<string, unknown> & { transactionHash: `0x${string}` }> = [];
   let cursor = from;
-  for (let i = 0; i < 10 && cursor <= to; i += 1) {
+  for (let i = 0; i < 4 && cursor <= to; i += 1) {
     const end = cursor + chunk - 1n > to ? to : cursor + chunk - 1n;
     try {
       const page = await client.getLogs({ address, event, fromBlock: cursor, toBlock: end });

@@ -6,6 +6,7 @@ import { addresses, fixturesEnabled, isConfigured, txUrl } from "@/lib/config";
 import { formatUsdc, formatWad, useSnapshot } from "@/lib/useArtemis";
 import { useWalletContext } from "@/components/WalletProvider";
 import { Banner, FixtureBadge, Panel, Stat } from "@/components/ui";
+import { EpochTrack } from "@/components/EpochTrack";
 
 export default function LpPage() {
   const wallet = useWalletContext();
@@ -36,9 +37,14 @@ export default function LpPage() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold">LP desk</h1>
+        <h1 className="page-title">LP desk</h1>
         {fixturesEnabled ? <FixtureBadge /> : null}
       </header>
+      <p className="max-w-2xl text-mute">
+        Deposit USDC while an epoch is enrolling. Artemis puts it to work as concentrated liquidity, hedges most of the
+        ETH price risk, and you withdraw your share after settlement. Approve first, then enroll.
+      </p>
+      <EpochTrack state={data?.stateLabel} epoch={data?.epochId} compact />
 
       {error ? <Banner kind="error">Cannot read contract state: {error}</Banner> : null}
       {data?.stateLabel === "Active" ? (
@@ -78,14 +84,14 @@ export default function LpPage() {
               step="0.01"
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
-              className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono dark:border-zinc-700 dark:bg-zinc-800"
+              className="field"
             />
           </label>
           <button
             type="button"
             disabled={!wallet.account || !canEnroll || value <= 0n || busy !== null}
             onClick={() => void act("Approve USDC", addresses.usdc, calldata.approve(addresses.lpVault!, value))}
-            className="rounded-lg border border-zinc-400 px-4 py-2 text-sm disabled:opacity-40"
+            className="btn"
           >
             {busy === "Approve USDC" ? "Submitting…" : "1. Approve"}
           </button>
@@ -93,7 +99,7 @@ export default function LpPage() {
             type="button"
             disabled={!wallet.account || !canEnroll || value <= 0n || busy !== null}
             onClick={() => void act("LP enroll", addresses.lpVault, calldata.enroll(value))}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+            className="btn btn-primary"
           >
             {busy === "LP enroll" ? "Submitting…" : "2. Enroll"}
           </button>
@@ -101,7 +107,7 @@ export default function LpPage() {
             type="button"
             disabled={!wallet.account || !canEnroll || busy !== null}
             onClick={() => void act("Cancel enrollment", addresses.lpVault, calldata.cancelEnrollment())}
-            className="rounded-lg border border-amber-400 px-4 py-2 text-sm disabled:opacity-40"
+            className="btn btn-warn"
           >
             Cancel enrollment
           </button>
@@ -111,7 +117,7 @@ export default function LpPage() {
           <Stat label="Your USDC" value={data ? formatUsdc(data.usdcBalance) : "—"} />
           <Stat label="Epoch escrow total" value={data ? formatUsdc(data.pendingEnrollment) : "—"} unit="USDC" />
         </div>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-sm text-mute">
           Approval is a separate transaction. A replaced or rejected transaction keeps its hash in the activity list;
           refresh reads the authoritative contract state.
         </p>
@@ -127,18 +133,18 @@ export default function LpPage() {
           type="button"
           disabled={!wallet.account || !canRedeem || busy !== null}
           onClick={() => void act("LP redeem", addresses.lpVault, calldata.redeemLp(BigInt(data?.epochId ?? 0)))}
-          className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+          className="mt-4 btn btn-primary"
         >
           {busy === "LP redeem" ? "Submitting…" : "Redeem settled proceeds"}
         </button>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-sm text-mute">
           Entitlement is an estimate from stored per-share values; the final amount is whatever the contract reports
           after settlement.
         </p>
       </Panel>
 
       {wallet.pending.length > 0 ? (
-        <div className="text-xs text-zinc-500">
+        <div className="text-sm text-mute">
           Recent hashes: {wallet.pending.map((tx) => <a key={tx.hash} className="mr-3 underline" href={txUrl(tx.hash)} target="_blank" rel="noreferrer">{tx.label}</a>)}
         </div>
       ) : null}

@@ -6,6 +6,7 @@ import { addresses, fixturesEnabled, isConfigured } from "@/lib/config";
 import { formatUsdc, useSnapshot } from "@/lib/useArtemis";
 import { useWalletContext } from "@/components/WalletProvider";
 import { Banner, FixtureBadge, Panel, Stat } from "@/components/ui";
+import { EpochTrack } from "@/components/EpochTrack";
 
 export default function UnderwriterPage() {
   const wallet = useWalletContext();
@@ -35,9 +36,14 @@ export default function UnderwriterPage() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold">Underwriter desk</h1>
+        <h1 className="page-title">Underwriter desk</h1>
         {fixturesEnabled ? <FixtureBadge /> : null}
       </header>
+      <p className="max-w-2xl text-mute">
+        Underwriters fund the reserve that pays liquidity providers if their position ends behind simply holding, up
+        to a cap. You earn the premium; your deposit is frozen while an epoch is active.
+      </p>
+      <EpochTrack state={data?.stateLabel} epoch={data?.epochId} compact />
 
       {error ? <Banner kind="error">Cannot read contract state: {error}</Banner> : null}
       {frozen ? (
@@ -75,14 +81,14 @@ export default function UnderwriterPage() {
                 step="0.01"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                className="rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono dark:border-zinc-700 dark:bg-zinc-800"
+                className="field"
               />
             </label>
             <button
               type="button"
               disabled={!wallet.account || frozen || value <= 0n || busy !== null}
               onClick={() => void act("Approve USDC (underwriter)", addresses.usdc, calldata.approve(addresses.underwriter!, value))}
-              className="rounded-lg border border-zinc-400 px-4 py-2 text-sm disabled:opacity-40"
+              className="btn"
             >
               1. Approve
             </button>
@@ -96,12 +102,12 @@ export default function UnderwriterPage() {
                   calldata.underwriterDeposit(value, wallet.account!),
                 )
               }
-              className="rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+              className="btn btn-primary"
             >
               2. Deposit
             </button>
           </div>
-          <p className="mt-3 text-xs text-zinc-500">
+          <p className="mt-3 text-sm text-mute">
             Share price uses a virtual offset so a direct token donation cannot inflate your shares.
           </p>
         </Panel>
@@ -121,7 +127,7 @@ export default function UnderwriterPage() {
                 calldata.underwriterRedeem(data?.underwriterShares ?? 0n, wallet.account!, wallet.account!),
               )
             }
-            className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+            className="mt-4 btn btn-primary"
           >
             Redeem all shares
           </button>

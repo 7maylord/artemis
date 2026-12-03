@@ -47,7 +47,7 @@ export default function DemoPage() {
   return (
     <div className="space-y-5">
       <header className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold">Live strategy demo</h1>
+        <h1 className="page-title">Live strategy demo</h1>
         {fixturesEnabled ? <FixtureBadge /> : null}
       </header>
 
@@ -67,11 +67,11 @@ export default function DemoPage() {
           <Stat label="Pending request" value={data ? String(data.pendingRequestId) : "—"} />
           <Stat label="Signals paused" value={data ? String(data.adapterPaused) : "—"} />
         </div>
-        {error ? <p className="mt-3 text-sm text-red-600">State error: {error}</p> : null}
+        {error ? <p className="mt-3 text-sm text-danger">State error: {error}</p> : null}
       </Panel>
 
       <Panel title="1. Mint test USDC" note="permissionless mock faucet">
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mb-4 text-sm text-mute">
           The venue&apos;s mock USDC has an ungated <code>mint(address,uint256)</code>. Anyone can fund a test wallet;
           these tokens have no value.
         </p>
@@ -85,17 +85,17 @@ export default function DemoPage() {
               mintTestToken(addresses.usdc!, wallet.account!, MINT_AMOUNT),
             )
           }
-          className="rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+          className="btn btn-primary"
         >
           {busy === "Mint test USDC" ? "Submitting…" : "Mint 1,000 USDC"}
         </button>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-sm text-mute">
           Token: <span className="font-mono">{shortAddress(addresses.usdc)}</span>
         </p>
       </Panel>
 
       <Panel title="2. Trigger a hedge signal" note="real PoolManager swap">
-        <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mb-4 text-sm text-mute">
           Swapping USDC into the managed pool moves the LP position&apos;s ETH exposure. When the change exceeds the
           epoch&apos;s 2% drift band, <code>ArtemisHook</code> emits a bounded target. Reactive relays it; the callback
           opens the short on UniPerp. Requires USDC and an active epoch with no outstanding request.
@@ -128,20 +128,20 @@ export default function DemoPage() {
                 refresh();
               }
             }}
-            className="rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
+            className="btn btn-primary"
           >
             {busy === "Trigger signal" || busy === "Approve swap" ? "Submitting…" : "Swap 20 USDC → hedge signal"}
           </button>
           <button
             type="button"
             onClick={refresh}
-            className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-700"
+            className="btn"
           >
             Refresh state
           </button>
         </div>
         {data && data.pendingRequestId !== 0 ? (
-          <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+          <p className="mt-3 text-sm text-ember">
             A hedge request is still pending. Wait for the venue confirmation before triggering another signal.
           </p>
         ) : null}
@@ -153,14 +153,14 @@ export default function DemoPage() {
             </a>
           </p>
         ) : null}
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-sm text-mute">
           Pool swap helper: <span className="font-mono">{shortAddress(POOL_SWAP_TEST)}</span> · Hook:{" "}
           <span className="font-mono">{shortAddress(addresses.hook)}</span>
         </p>
       </Panel>
 
       <Panel title="What to verify" note="end-to-end evidence">
-        <ol className="list-inside list-decimal space-y-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <ol className="list-inside list-decimal space-y-1 text-sm text-mute">
           <li>The swap transaction emits <code>HedgeTargetSet</code> — see Activity.</li>
           <li>Reactive posts a callback on Unichain Sepolia; the adapter opens a short.</li>
           <li>Confirmed exposure updates from the venue&apos;s actual position and matches Activity.</li>
