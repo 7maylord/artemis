@@ -9,8 +9,8 @@ no Artemis backend, no database, no server-side signing, and no privileged key i
 the browser. Chain state and the venue are authoritative for everything the UI
 shows.
 
-**Status (testnet only, mock assets):** epoch 2 is `Active` with a confirmed
-`-0.1106 ETH` short on the venue; all nine Artemis contracts are verified on
+**Status (testnet only, mock assets):** epoch 3 is `Active` with a confirmed
+`-0.0857 ETH` short on the venue; all nine Artemis contracts are verified on
 Sourcify; the Reactive Omni relay and callback drive the hedge unattended. See
 [Live deployment](#live-deployment); follow-up work is in
 `docs/future-implementation-plan.md`.
@@ -158,7 +158,9 @@ freezes deposits/redemptions while the policy is active (`maxDeposit` and
 `maxRedeem` return zero). Premiums are pending escrow until activation succeeds;
 a cancelled activation refunds them.
 
-`EpochSettlement` records one settlement-price observation and one realized
+`EpochSettlement` records one settlement-price observation (at most 24 hours old,
+the same bound as every other price-age check, because the Sepolia Chainlink feed
+updates every ~10 min on average with gaps up to ~75 min) and one realized
 proceeds figure. The covered amount is:
 
 ```
@@ -217,7 +219,7 @@ fails if those, the broadcast receipts, the exported ABIs and
 | `UniPerpHedgeAdapter` | `0xbA48e32c771590143d9E46E86a92e3396b2f2C61` |
 | `UniPerpVenue` | `0xa0Cee2ae27e944Fe4D7fbDeC01E0bef55F5E7b68` |
 | `UnderwriterVault` | `0xAC061839e7660b843B83836156146B01942d2B50` |
-| `EpochSettlement` | `0x8a1665889D026914Ec1aA9b1E6Cf481A15446625` |
+| `EpochSettlement` | `0x4e2dE1ff6e485e9141BCe0cCF50a3CA1e355b437` |
 | `UniPerpPriceSource` | `0xb99cA4BC0AA34850D4184F5E0122b49f406402C6` |
 | `ArtemisCallback` | `0x0E9c9D1d2377A0820DE372537640c864e96d00b9` |
 | Callback proxy (Reactive) | `0x775c9B990ADe401060B78D0e98684eEf8d2466C1` |
@@ -264,7 +266,7 @@ Wiring (verified live): `venue.controller = adapter`, `adapter.vault = vault`,
    and the hook latch stays set.
 2. `vault.enroll` (after USDC approval) → `settlement.arm(N, …)` →
    `vault.stageActivation(…)` → `vault.executeActivation()` →
-   `settlement.activate(N)`. `contracts/script-artemis/ActivateEpoch2.s.sol` does
+   `settlement.activate(N)`. `EPOCH=N forge script contracts/script-artemis/ActivateEpoch.s.sol --broadcast --slow` does
    all of step 2 in one script; `contracts/test/Epoch2Activation.fork.t.sol` rehearses
    it on a fork (pinned to the pre-activation block).
 3. **Size the managed liquidity so the first hedge clears the venue minimum.**
@@ -301,7 +303,7 @@ contracts/            Foundry project (Solidity 0.8.26) and tests
   src/uniperp/        Venue price source, Chainlink adapter, open-mint test tokens
   src-reactive/       Lasna reactive + destination callback (Solidity 0.8.29)
   script/             Self-owned UniPerp venue deployment
-  script-artemis/     Artemis deploy, epoch-2 activation, demo/trigger scripts
+  script-artemis/     Artemis deploy, epoch activation, demo/trigger scripts
   script-reactive/    Omni reactive + callback deployment
   test/, test-reactive/   Unit, integration, invariant and fork tests
   broadcast/          Latest broadcast per script (evidence; history is in git)
@@ -375,17 +377,20 @@ pnpm dev
 
 - **Repository:** https://github.com/7maylord/artemis
 - **Deployed contracts:** Unichain Sepolia (1301) and Reactive Lasna (5318007) address tables above; all 9 verified on Sourcify (`scripts/verify-sources.sh`).
-- **Full loop, epoch 2 (Unichain Sepolia, blocks 69301184 to 69301296):**
+- **Full loop, epoch 3, started by a swap (Unichain Sepolia 1301 blocks 69467940 to 69467961, Lasna 5318007 blocks 9871886 to 9871903, about 21 seconds end to end):**
 
-| Step | Block | Tx |
+| Step | Chain / block | Tx |
 | --- | --- | --- |
-| Origin: `HedgeTargetSet` (hook signal) | 69301184 | `0xe383c9798de98bf4d5877fe5d00593226351d0207164e0d1e7a013b6f516d910` |
-| Reactive callback: `ExposureRequested` + `HedgeDispatched` | 69301186 | `0xc793684377d688f53b351a646f059d2a37bff80bd4771c96f46f6395c3a29cab` |
-| Venue confirms: `ExposureConfirmed` | 69301294 | `0x618775746a356b34e4ba3fa2a6c64b03cf7587ff2a8dc30e2445e247e70e9cb8` |
-| Hook acknowledged: `RequestAcknowledged` + `HedgeSettled` | 69301296 | `0x999bf02ae5d962b38339e92461dbddc178c63c220b9be28302a8b52773f6b387` |
+| Origin swap in the managed pool; hook emits `HedgeTargetSet` | Unichain 69467940 | `0xb2926701b700b283fe2ed2d46a73ec389cb3e2f0c50500a7b850ffb9742dcef6` |
+| Reactive `react()`: `HedgeRelayed` | Lasna 9871886 | `0xce078c3a7604bbcf3749dd6bce52301d012da66b0707c529ac72d1dbf1f49307` |
+| Destination callback: `ExposureRequested` + `HedgeDispatched` | Unichain 69467943 | `0x8cb7c5b99be59ab4e210b8deebc49b2620889a3f42157c81827e32df29e435f9` |
+| Reactive cron check relayed | Lasna 9871901 | `0x860d8e17325110b15ae4207fdef09efdcdf2d3c16a4e9561a3a298c5a037c0f0` |
+| Venue confirms: `ExposureConfirmed` (-0.0857 ETH) | Unichain 69467959 | `0xa8c57e02cf3fefd2005b9a8ff7005d3d35f7b430b8a66b01ac0bda09336babb3` |
+| Reactive `react()`: `SettlementRelayed` | Lasna 9871903 | `0x5350b38c5324a1018a08ac74dd42d07e4bd9ad8cc1fc6557a21c4415a1dd0bbf` |
+| Hook acknowledged: `RequestAcknowledged` + `HedgeSettled` | Unichain 69467961 | `0x94fc71788aa35dd3b249cedf84a528fdb6c797e4187d55ae76f809300d0f8826` |
 
-  This chain was cron-driven (`retryLatestTarget`), not swap-driven; see
-  `docs/future-implementation-plan.md`. An earlier swap-driven loop is in `deployments/evidence.md`.
+  The venue confirmation lands through the scheduled check, so the confirm step
+  is cron-timed rather than inside the swap transaction.
 - **Demo video (under 3 minutes):** add link here.
 
 ## Evidence
@@ -393,7 +398,7 @@ pnpm dev
 - `deployments/evidence.md` — a historical verified hedge attempt with linked
   transactions, gas and cross-chain timing caveats (not attributable to the
   current deployment). `scripts/collect-attempt.sh` assembles the same fields.
-- The Submission table above — the live epoch-2 hedge chain with block numbers.
+- The Submission table above — the live epoch-3 swap-driven hedge chain with block numbers.
 - `deployments/preflight-current-head.json` — read-only live snapshot.
 - Latest broadcast per script is under `contracts/broadcast/`.
 

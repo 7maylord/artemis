@@ -40,7 +40,7 @@ case "${1:-}" in
     ver 1301 "$RPC" 0x1d6EB0C54358823baDBaD71A4F6cA840F1B50040 src/ArtemisHook.sol:ArtemisHook out/ArtemisHook.sol/ArtemisHook.json 0x50f9ef3d49a23f98f754ac835699640e6e9422b7e1ce1d9da53a8e18026fedb1
     ver 1301 "$RPC" 0x3867317b236d8162Eaf5f731208f544549B20920 src/ArtemisVault.sol:ArtemisVault out/ArtemisVault.sol/ArtemisVault.json 0x8854edbfccae7bf1221198a733a1eb254b7985b18c4fab9759138b642f7dcb35
     ver 1301 "$RPC" 0xb99cA4BC0AA34850D4184F5E0122b49f406402C6 src/uniperp/UniPerpPriceSource.sol:UniPerpPriceSource out/UniPerpPriceSource.sol/UniPerpPriceSource.json 0x0857608bbf216a960f892e66ac45100a9d582f3ca192253bb7cfe4d32acc9391
-    ver 1301 "$RPC" 0x8a1665889D026914Ec1aA9b1E6Cf481A15446625 src/EpochSettlement.sol:EpochSettlement out/EpochSettlement.sol/EpochSettlement.json 0xaf41e48227b2f4b583990b0e773c4838af5974ad0348e2203b137a8bacbdfe63
+    ver 1301 "$RPC" 0x4e2dE1ff6e485e9141BCe0cCF50a3CA1e355b437 src/EpochSettlement.sol:EpochSettlement out/EpochSettlement.sol/EpochSettlement.json 0x65313e271c43a3427274737bc0421872e8f9cb531cea86390c6cae44338beb8b
     # creation tx 0xece3535e… (broadcast receipt); constructor is (usdc, owner) per DeployArtemis.s.sol
     ver 1301 "$RPC" 0xAC061839e7660b843B83836156146B01942d2B50 src/UnderwriterVault.sol:UnderwriterVault "" "" "$(cast abi-encode 'f(address,address)' "$USDC" "$OWNER")"
     ver 1301 "$RPC" 0x0E9c9D1d2377A0820DE372537640c864e96d00b9 src-reactive/ArtemisCallback.sol:ArtemisCallback out-reactive/ArtemisCallback.sol/ArtemisCallback.json 0x0bc6cf32af7884ad1a417ec0e2fd8597f71b669a0631989d4c705d5be865ba7b

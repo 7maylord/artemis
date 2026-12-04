@@ -52,7 +52,7 @@ async function readBounded(
     const end = cursor + chunk - 1n > to ? to : cursor + chunk - 1n;
     try {
       const page = await client.getLogs({ address, event, fromBlock: cursor, toBlock: end });
-      all.push(...(page as unknown as Array<Record<string, unknown> & { transactionHash: `0x${string}` }>));
+      for (const log of page) all.push({ ...(log.args as Record<string, unknown>), transactionHash: log.transactionHash });
     } catch {
       break; // partial results are labelled in the UI
     }
@@ -66,14 +66,17 @@ export async function fetchAttempts(): Promise<Attempt[]> {
   const latest = await client.getBlockNumber();
   const lasnaClient = getLasnaClient();
   const lasnaLatest = await lasnaClient.getBlockNumber();
-  const from = deploymentBlock > 0 ? BigInt(deploymentBlock) : latest - 2_000n;
+  // readBounded reads 4 x 1000-block chunks upward from `from`, so start so that the window ends at head
+  // (newest events); starting at the deployment block would only ever show the oldest 4000 blocks.
+  const window = 3_999n;
+  const from = deploymentBlock > 0 && BigInt(deploymentBlock) > latest - window ? BigInt(deploymentBlock) : latest - window;
 
   const [signals, dispatched, settled, confirmed, relayed, requested] = await Promise.all([
     readBounded(addresses.hook, hookSignalAbi[0], from, latest),
     readBounded(addresses.callback, callbackAbi[0], from, latest),
     readBounded(addresses.callback, callbackAbi[1], from, latest),
     readBounded(addresses.adapter, confirmedEvent, from, latest),
-    readBounded(addresses.reactive, reactiveAbi[0], lasnaLatest - 5_000n < 0n ? 0n : lasnaLatest - 5_000n, lasnaLatest, true),
+    readBounded(addresses.reactive, reactiveAbi[0], lasnaLatest < window ? 0n : lasnaLatest - window, lasnaLatest, true),
     readBounded(addresses.adapter, requestEvent, from, latest),
   ]);
 

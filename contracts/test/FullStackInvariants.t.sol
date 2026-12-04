@@ -101,8 +101,9 @@ contract FsHandler is Test {
         underwriter = new UnderwriterVault(address(usdc), address(this));
         vault = new ArtemisVault(address(usdc), address(adapter), address(hook), address(this));
         price = new FsPrice();
-        settlement =
-            new EpochSettlement(address(vault), address(adapter), address(underwriter), address(price), address(this));
+        settlement = new EpochSettlement(
+            address(vault), address(adapter), address(underwriter), address(price), address(this), 0
+        );
 
         adapter.setVault(address(vault));
         adapter.setSettlement(address(settlement));

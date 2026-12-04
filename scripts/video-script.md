@@ -1,113 +1,84 @@
-# Demo video script (~2:45)
+# Demo voiceover (2:30)
 
-Purpose: show that Artemis runs unattended cross-chain automation without an
-Artemis backend, and that Reactive Omni is what makes that possible. Every
-claim on screen must be backed by a transaction hash or a contract read.
+Video: `artemis-demo.mp4`, 1280x720, 150 s, screen only, no audio. Read at a calm
+pace (about 2.3 words per second). Each block starts at the timestamp shown; if a
+block runs long, trim the last sentence rather than speeding up.
 
-## 0:00–0:15 — The problem
+**0:00 Home (10 s)**
+Artemis is a managed Uniswap v4 liquidity strategy. It earns fees for liquidity
+providers while automatically hedging most of the ETH price risk. Everything you
+will see is live on Unichain Sepolia.
 
-**Narration**
-"Hedging a Uniswap v4 position normally needs a keeper: a server watching swaps,
-signing trades, and staying online. Artemis has no server. The automation lives
-on Reactive Network, and the hedge happens on Unichain Sepolia."
+**0:10 The Moon Dial (15 s)**
+Here is the idea. Drag the price. A normal liquidity provider, in amber, keeps
+selling ETH as the price falls, so they end up holding the wrong amount at the
+wrong time. Artemis opens an offsetting short, in green, sized to sixty-five
+percent of that exposure. The full moon is the risk you carry alone; the crescent
+is what is left with Artemis. This chart is an illustration.
 
-**On screen**
-Title card: `Artemis — managed LP, automatic hedge, capped coverage`.
-Small subtitle: `Unichain Sepolia · Reactive Lasna · no Artemis backend`.
+**0:25 Problem, hedge, backstop (10 s)**
+Three parts: the problem, the hedge, and the backstop. Underwriters lock a reserve
+that covers thirty-five percent of any shortfall, capped at five percent of
+capital, and they earn a premium for it.
 
-## 0:15–0:40 — What Artemis is
+**0:35 The epoch track (10 s)**
+Everything runs in epochs: enroll, activate, hedge, close, collect. This tracker
+reads the contract live. Epoch three is in the hedge stage right now.
 
-**Narration**
-"LPs deposit USDC in batches. Underwriters fund a separate reserve. One epoch at
-a time, Artemis runs a concentrated ETH/USDC position, keeps most of the ETH
-exposure, and hedges only the configured share. If the strategy underperforms
-its holding benchmark at close, the reserve covers the shortfall up to a cap."
+**0:45 Who does what (7 s)**
+Liquidity providers deposit USDC. Underwriters fund the reserve. The automation
+does the hedging, with no server of ours.
 
-**On screen**
-Open `/lp` and `/underwriter`. Point at enrollment, reserve, and policy maximum.
-Overlay defaults: `hedge 65% · coverage 35% · cap 5% · premium 25 bp`.
+**0:52 What happens after a swap (14 s)**
+After a swap in the pool, the hook sets a new hedge target. Reactive Network
+notices, calls back on Unichain, and the adapter resizes the short. In this panel,
+the hedge the strategy wants and the hedge the venue confirms are both minus
+zero point zero eight five seven ETH.
 
-## 0:40–1:10 — Why Omni changes the design
+**1:06 LP desk (9 s)**
+The LP desk is where providers deposit during enrollment and withdraw their share
+once the epoch settles.
 
-**Narration**
-"Here's where Reactive Omni matters. A hook swap emits a bounded signal — with
-an epoch-snapshotted critical-drift threshold that can bypass the cooldown for a
-sharp inventory shift. The hook never calls the venue, so a venue failure cannot
-break a swap. The signal
-is an event. ArtemisReactive on Lasna subscribes to it, checks origin chain,
-contract, event shape, epoch identity, freshness and duplicates, then requests
-a callback on Unichain. The callback contract accepts calls only from the
-official callback proxy and only from that one reactive contract."
+**1:15 Underwriter desk (10 s)**
+The underwriter desk shows reserved against free capital and the premium earned.
+While a policy is active, the reserve is frozen.
 
-**On screen**
-Show the three checks side by side:
-`event → onlySystem react → requestCallbackV_1_0`
-`callback → onlyServiceProvider + onlyCallbackSender`
-Dealers: no private key in browser, no polling daemon, no Artemis server.
+**1:25 Activity (13 s)**
+The activity page reads events straight from the contracts. This is the loop we
+just ran: target and confirmed exposure match. Zero seconds from the swap to
+Reactive, three seconds to the callback, eighteen to confirmation, twenty-one
+seconds end to end.
 
-## 1:10–1:40 — The live chain
+**1:38 Demo page (10 s)**
+The demo page mints test tokens and makes swaps. That is how we triggered this
+loop. The assets are mock and openly mintable.
 
-**Narration**
-"One real swap triggered this whole chain. The hook emitted a target of minus
-zero point zero six five six ETH; Lasna reacted and requested a callback; the
-destination callback opened a short; the adapter then read the venue back and
-recorded confirmed exposure matching it exactly."
+**1:48 Proof: origin swap (11 s)**
+Now the proof. This is the swap on Unichain, block sixty-nine million, four
+hundred sixty-seven thousand, nine hundred forty. The hook emitted the hedge
+signal inside this transaction.
 
-**On screen**
-Explorer, one hash at a time:
-- origin swap `0xa4e4faa1…988e8ac97`
-- Lasna react `0x0f428dea…36e209`
-- destination callback `0x65d96782…75f8fe715`
-Then contract read: `confirmedExposureWad = -65648050000000000` and
-`aggregateVenueExposureWad` with the same value.
+**1:59 Proof: Reactive (10 s)**
+In the same second, on the Reactive network, the Lasna contract reacts and
+requests a callback.
 
-**Overlay**
-"Confirmations come from venue state, never from the submitted order."
+**2:09 Proof: callback (10 s)**
+Three seconds later the callback lands on Unichain and dispatches the hedge. The
+adapter requests the new exposure.
 
-## 1:40–2:05 — Unattended, not just remote-controlled
+**2:19 Proof: confirmation (7 s)**
+The venue confirms minus zero point zero eight five seven ETH, read back from
+venue state, not from the order.
 
-**Narration**
-"Omni also removes the need for a browser to stay open. Cron100 wakes the same
-reactive contract, which asks the destination to reconcile venue state. That is
-the recovery path when an order is partial or a confirmation is missed. Callback
-gas and funding are explicit: two point five million gas measured against a
-roughly one million-gas call path, five lREACT on Lasna and zero point zero one
-ETH on the destination."
+**2:26 Close (4 s)**
+Artemis: managed liquidity, automatic hedge, capped coverage. Testnet, mock
+assets.
 
-**On screen**
-Show one scheduled-check callback in the activity view. Show the proxy callback
-config with `gasLimit: 2500000`.
+## Hashes shown (also in the README Submission table)
 
-## 2:05–2:30 — Coverage and settlement
-
-**Narration**
-"At close, signals halt, the hedge flattens, and settlement takes one price
-observation. The payout is the smaller of the covered shortfall, the five
-percent cap, and the remaining reservation. Unused reserve is released only at
-finalization, and both LPs and underwriters pull their redemption."
-
-**On screen**
-Underwriter page: reserved vs free capital, earned premiums, frozen controls.
-Then the formula overlay:
-`payout = min(shortfall × coverage, entry × cap, reserved)`.
-
-## 2:30–2:45 — Honest close
-
-**Narration**
-"This is a live testnet flow against a self-deployed venue using mock, openly
-mintable assets — not mainnet and not the canonical deployment. One recorded
-attempt is evidence of a working path, not a performance SLA. The contracts,
-ABIs, addresses and hashes are in the repository for anyone to reproduce."
-
-**On screen**
-Repo root: `README.md`, `deployments/evidence.md`, `deployments/abis/`.
-End card: `Contracts authoritative · no backend · no privileged browser key`.
-
-## Production notes
-
-- Keep total narration near 400 words; the timings above assume ~145 wpm.
-- Prefer contract reads and explorer receipts over slides where possible.
-- Show the wrong-chain and rejection states briefly if time allows — they make
-  the "no backend" claim more credible.
-- Do not describe the self-deployed venue as the canonical venue, and do not
-  derive any latency or success-rate claim from this single attempt.
+| Step | Tx |
+| --- | --- |
+| Origin swap, Unichain 69467940 | `0xb2926701b700b283fe2ed2d46a73ec389cb3e2f0c50500a7b850ffb9742dcef6` |
+| Reactive `HedgeRelayed`, Lasna 9871886 | `0xce078c3a7604bbcf3749dd6bce52301d012da66b0707c529ac72d1dbf1f49307` |
+| Callback, Unichain 69467943 | `0x8cb7c5b99be59ab4e210b8deebc49b2620889a3f42157c81827e32df29e435f9` |
+| Venue confirms, Unichain 69467959 | `0xa8c57e02cf3fefd2005b9a8ff7005d3d35f7b430b8a66b01ac0bda09336babb3` |

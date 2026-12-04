@@ -47,7 +47,11 @@ contract EpochSettlement is Ownable {
     }
 
     uint256 private constant BPS = 10_000;
-    uint256 private constant MAX_PRICE_AGE = 60;
+    /// @dev Matches every other price-age bound in the system (ChainlinkPriceAdapter.maxAge,
+    /// ArtemisCallback and ArtemisReactive observation ages are all 24h). The Chainlink ETH/USD feed on
+    /// Unichain Sepolia updates every ~10 min on average with gaps up to ~75 min, so a tight bound
+    /// (the original 60 s) made recordValue unreachable ~90% of the time.
+    uint256 public constant MAX_PRICE_AGE = 24 hours;
 
     ArtemisVault public immutable lpVault;
     UniPerpHedgeAdapter public immutable adapter;
@@ -83,9 +87,17 @@ contract EpochSettlement is Ownable {
         _;
     }
 
-    constructor(address lpVault_, address adapter_, address underwriter_, address priceSource_, address owner_)
-        Ownable(owner_)
-    {
+    /// @param currentEpoch_ Last settled epoch id (0 for a fresh stack). Lets a replacement settlement
+    /// take over after an epoch has been finalized by its predecessor.
+    constructor(
+        address lpVault_,
+        address adapter_,
+        address underwriter_,
+        address priceSource_,
+        address owner_,
+        uint64 currentEpoch_
+    ) Ownable(owner_) {
+        currentEpoch = currentEpoch_;
         lpVault = ArtemisVault(lpVault_);
         adapter = UniPerpHedgeAdapter(adapter_);
         underwriter = UnderwriterVault(underwriter_);

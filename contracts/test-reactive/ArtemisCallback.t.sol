@@ -206,6 +206,12 @@ contract ArtemisCallbackTest is Test {
         );
     }
 
+    /// Guard: price/observation age bounds must stay above the Chainlink feed's worst update gap (~75 min).
+    function test_ageBoundsAreFeedCompatible() public view {
+        assertGe(uint256(callback.MAX_EXECUTION_PRICE_AGE()), 3 hours);
+        assertGe(callback.MAX_OBSERVATION_AGE(), 3 hours);
+    }
+
     function test_onlyProxyCanDeliverCallbacks() public {
         vm.expectRevert();
         callback.executeHedge(

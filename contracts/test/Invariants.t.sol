@@ -182,7 +182,7 @@ contract LifecycleInvariantTest is Test {
         underwriter = new UnderwriterVault(address(usdc), address(this));
         MockPriceSource price = new MockPriceSource();
         settlement = new EpochSettlement(
-            address(lpVault), address(adapter), address(underwriter), address(price), address(this)
+            address(lpVault), address(adapter), address(underwriter), address(price), address(this), 0
         );
         adapter.setVault(address(lpVault));
         adapter.setSettlement(address(settlement));

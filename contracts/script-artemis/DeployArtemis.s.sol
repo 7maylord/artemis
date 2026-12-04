@@ -100,8 +100,9 @@ contract DeployArtemisScript is Script {
             oracle, poolId, vm.envOr("CHAINLINK_ETH_USD", address(0xd9c93081210dFc33326B2af4C2c11848095E6a9a))
         );
         vault = new ArtemisVault(usdc, address(adapter), hookAddr, deployer);
-        settlement =
-            new EpochSettlement(address(vault), address(adapter), address(underwriter), address(priceSource), deployer);
+        settlement = new EpochSettlement(
+            address(vault), address(adapter), address(underwriter), address(priceSource), deployer, 0
+        );
     }
 
     function _wire() internal {

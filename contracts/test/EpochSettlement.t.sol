@@ -60,7 +60,7 @@ contract EpochSettlementTest is Test {
         priceSource = new MockPriceSource();
         priceSource.setObservedAt(uint64(block.timestamp));
         settlement = new EpochSettlement(
-            address(lpVault), address(adapter), address(underwriter), address(priceSource), address(this)
+            address(lpVault), address(adapter), address(underwriter), address(priceSource), address(this), 0
         );
 
         adapter.setVault(address(lpVault));
@@ -194,9 +194,29 @@ contract EpochSettlementTest is Test {
         settlement.reconcilePending();
         settlement.unwind();
         settlement.confirmUnwind();
-        vm.warp(block.timestamp + 61);
+        vm.warp(block.timestamp + 1 days + 1);
         vm.expectRevert(EpochSettlement.BadPrice.selector);
         settlement.recordValue(15_000e6);
+    }
+
+    /// Guard: the price-age bound must stay above the feed's worst observed update gap (~75 min), with margin.
+    /// Any future tightening below this makes settlement unreachable on the live feed.
+    function test_priceAgeBoundIsFeedCompatible() public view {
+        assertGe(settlement.MAX_PRICE_AGE(), 3 hours);
+    }
+
+    /// Why: the Chainlink feed on Unichain Sepolia updates every ~10 min (gaps up to ~75 min); a price a few
+    /// hours old must still settle, otherwise recordValue is unreachable most of the time (the 60s regression).
+    function test_priceWithinFeedCadenceStillSettles() public {
+        _enrollUnderwriters();
+        _enrollLps();
+        _activate();
+        settlement.beginClose(1);
+        settlement.reconcilePending();
+        settlement.unwind();
+        settlement.confirmUnwind();
+        vm.warp(block.timestamp + 3 hours);
+        settlement.recordValue(0);
     }
 
     function test_cannotReopenShortWhileClosing() public {

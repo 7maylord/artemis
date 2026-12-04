@@ -37,7 +37,10 @@ export default function ActivityPage() {
     if (!isConfigured()) throw new Error("Contracts are not configured");
     const client = (await import("@/lib/client")).getPublicClient();
     const latest = await client.getBlockNumber();
-    const from = deploymentBlock > 0 ? BigInt(deploymentBlock) : latest - 2_000n > 0n ? latest - 2_000n : 0n;
+    // 4 x 1000-block chunks are read upward from `from`; end the window at head so the newest events show.
+    const window = 3_999n;
+    const floor = latest > window ? latest - window : 0n;
+    const from = deploymentBlock > 0 && BigInt(deploymentBlock) > floor ? BigInt(deploymentBlock) : floor;
 
     // Sequential (not Promise.all) to avoid bursting the RPC and triggering `429`.
     const results: Array<{ rows: Row[]; error: string | null } | null> = [];
@@ -172,7 +175,7 @@ function AttemptsPanel() {
       {loading && !data ? <p className="text-sm text-mute">Loading attempts…</p> : null}
       {data && data.length === 0 ? <p className="text-sm text-mute">No hedge attempts indexed yet.</p> : null}
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-xs [&_td]:pr-4 [&_th]:pr-4">
           <thead className="text-mute">
             <tr>
               <th className="py-2">Request</th>
